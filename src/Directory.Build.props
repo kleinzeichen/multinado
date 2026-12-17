@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.10.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Company>kleinzeichen</Company>
+    <Authors>kleinzeichen</Authors>
+    <Product>Multinado</Product>
+    <Copyright>kleinzeichen</Copyright>
+  </PropertyGroup>
+</Project>

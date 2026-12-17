@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="Multinado.App/Multinado.App.csproj" />
+  <Project Path="Multinado.Data/Multinado.Data.csproj" />
+  <Project Path="Multinado.Domain/Multinado.Domain.csproj" />
+  <Project Path="Multinado.Mail/Multinado.Mail.csproj" />
+  <Project Path="Multinado.Import/Multinado.Import.csproj" />
+  <Project Path="Multinado.Export/Multinado.Export.csproj" />
+  <Project Path="Multinado.Tests/Multinado.Tests.csproj" />
+</Solution>

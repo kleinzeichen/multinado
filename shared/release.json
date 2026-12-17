@@ -1,11 +1,24 @@
 {
     "produkt":  "Multinado",
-    "version":  null,
-    "quelltextVersion":  "0.1.0",
-    "versionHinweis":  "Noch kein Release veroeffentlicht. Download-Bereich ausblenden oder \"Demnaechst\" anzeigen.",
-    "setup":  null,
-    "update":  null,
+    "version":  "0.10.0",
+    "quelltextVersion":  "0.10.0",
+    "versionHinweis":  null,
+    "setup":  {
+                  "name":  "Multinado-win-Setup.exe",
+                  "bytes":  80821505,
+                  "mb":  77.1,
+                  "sha256":  "9ab2930e3e3b280e194446ac30e8f07a3af4d9dafe195cab8932e51f6a8d2adc",
+                  "zeitstempel":  "2026-12-17T17:44:59+01:00",
+                  "downloadUrl":  "https://OFFEN-domain.invalid/releases/Multinado-win-Setup.exe"
+              },
+    "update":  {
+                   "name":  "Multinado-0.10.0-full.nupkg",
+                   "bytes":  73197313,
+                   "mb":  69.8,
+                   "sha256":  "acc9eef86467a20086f18b299f5347b6bd01c8efb641bfc973430e9b2beccbfc",
+                   "url":  "https://OFFEN-domain.invalid/releases/Multinado-0.10.0-full.nupkg"
+               },
     "updateUrl":  "https://OFFEN-domain.invalid/releases/release.json",
     "downloadSeite":  "https://OFFEN-domain.invalid/download",
-    "erzeugt":  "2026-12-17T14:06:26+01:00"
+    "erzeugt":  "2026-12-17T17:45:00+01:00"
 }

@@ -1,7 +1,7 @@
 # SHARED_SPEC – Übergabeordner shared\ für die Webseite (Stand 16.12.2026)
 
 Die Webseite ("Multinado Webseite") ist ein eigenes Projekt. Dieses Projekt liefert ihr alles in `shared\` im Projektordner. Die Webseite liest nur aus `shared\` und fasst nichts anderes an.
-Umgesetzt 17.12.2026: `bin\shared.ps1`, einzige Datenquelle `src\Multinado\Resources\projekt.json` (+ `versionsverlauf.json`, `Rechtliches\*.md`), Aufruf am Ende von `bin\paket.ps1`; Velopack-Setup `Multinado-win-Setup.exe`, Version aus `src\Directory.Build.props`. Ohne Setup schreibt release.json „noch kein Release“.
+Umgesetzt 17.12.2026: `bin\shared.ps1`, einzige Datenquelle `src\Multinado.App\Resources\projekt.json` (+ `versionsverlauf.json`, `Rechtliches\*.md`), Aufruf am Ende von `bin\paket.ps1`; Velopack-Setup `Multinado-win-Setup.exe`, Version aus `src\Directory.Build.props`. Ohne Setup schreibt release.json „noch kein Release“.
 
 ## Regeln für shared\
 - Erzeugt von `bin\shared.ps1`, am Ende jedes Pakets/Builds automatisch aufgerufen. Nie von Hand pflegen.

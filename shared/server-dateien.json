@@ -42,7 +42,32 @@
                                "besitzer":  "programm"
                            },
                            {
+                               "pfad":  "releases/.htaccess",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/Multinado-0.10.0-full.nupkg",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/Multinado-win-Setup.exe",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           },
+                           {
                                "pfad":  "releases/release.json",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/RELEASES",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/releases.win.json",
                                "typ":  "datei",
                                "besitzer":  "programm"
                            },
@@ -52,5 +77,5 @@
                                "besitzer":  "programm"
                            }
                        ],
-    "erzeugt":  "2026-12-17T14:06:26+01:00"
+    "erzeugt":  "2026-12-17T17:45:00+01:00"
 }

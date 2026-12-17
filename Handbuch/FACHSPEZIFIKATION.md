@@ -1,0 +1,93 @@
+# Fachspezifikation Multinado
+
+Stand 2026-12-17 · Version 0.10.0 · Herausgeber kleinzeichen
+Status: **Entwurf zur Freigabe.** Mit „Annahme“ markierte Punkte stammen aus den Klärfragen vom 2026-12-17 und sind von Olli noch nicht bestätigt. Fachliche Entscheidungen werden unten mit Datum festgehalten; bei Widerspruch gilt die jüngere.
+
+## 1. Zweck
+Multinado ist ein Windows-Programm, das beliebig viele E-Mail-Postfächer regelmäßig sichtet, jede Mail einordnet und danach behandelt:
+- Unerwünschtes sofort in einen Papierkorbordner.
+- Newsletter und Werbung nach einer Frist (Standard 3 Tage) in den Papierkorbordner.
+- Den Papierkorbordner nach einer Frist (Standard 30 Tage) auf dem Mailserver endgültig leeren.
+- Wichtiges (Anwalt, Rechnungen, Behörden, Verträge, selbst gewählte Absender) dem Nutzer vorlegen.
+
+Grundlage der Filterlogik ist das Vorläufer-Skript `gmail_cleanup.js` (Google Apps Script), verallgemeinert auf alle IMAP-Postfächer.
+
+## 2. Zielgruppe
+Selbstständige, kleine Büros und Vereine, Privatpersonen mit vollen Postfächern. Laien ohne IT-Kenntnisse: Einfachheit vor Funktionsvielfalt, Hilfe in einfachem Deutsch. (Annahme 1)
+
+## 3. Begriffe
+| Begriff | Bedeutung |
+|---|---|
+| Postfach | Ein E-Mail-Konto mit IMAP-Zugang |
+| Regel | Wenn ein Teil der Mail zu Suchbegriffen passt, dann Einordnung |
+| Einordnung | Wichtig, Geschützt, Newsletter, Unerwünscht, Spam-Verdacht, Normal |
+| Multinado-Papierkorb | IMAP-Ordner „Multinado-Papierkorb“ im jeweiligen Postfach (umkehrbar, der Nutzer sieht ihn in jedem Mailprogramm) |
+| Vorschau | Modus, in dem nur angezeigt und protokolliert, aber auf dem Server nichts verändert wird |
+| Probelauf | Einmaliges Ansehen der neuesten Mails im Vorschau-Modus |
+
+## 4. Einordnung und Vorrang
+Jede aktive Regel prüft ein Feld: Absender, Absender-Domain, Betreff, Textauszug, Kennzeichen (IMAP-Keyword bzw. Gmail-Label), Abmeldelink (Kopfzeile List-Unsubscribe) oder Spam-Ordner. Vergleiche: enthält, ist genau, beginnt mit, endet mit; immer ohne Groß-/Kleinschreibung. „Endet mit“ bei Domains trifft nur ganze Domainteile (bank.de trifft post.bank.de, nicht meinebank.de).
+
+Passen mehrere Regeln, gilt der Vorrang **Geschützt > Wichtig > Spam-Verdacht > Unerwünscht > Newsletter**; innerhalb derselben Einordnung die kleinste Reihenfolge-Nummer. Damit landet eine Rechnung mit Abmeldelink nie im Papierkorb.
+
+| Einordnung | Aktion |
+|---|---|
+| Wichtig | vorlegen, Mail bleibt im Posteingang |
+| Geschützt | nie verschieben oder löschen |
+| Newsletter | bis Datum + Frist sichtbar, dann in den Multinado-Papierkorb (Regelfrist vor Standardfrist) |
+| Unerwünscht | sofort in den Multinado-Papierkorb |
+| Spam-Verdacht | im Spam-Ordner, aber von bekannter Domain: nur markieren, nie löschen |
+| Normal | nichts tun |
+
+Endgültiges Löschen: Mails im Multinado-Papierkorb werden gelöscht, wenn Verschiebedatum + Papierkorbfrist erreicht ist; Frist 0 = nie automatisch.
+
+## 5. Mitgelieferte Filtervorlagen (Seed, änderbar und löschbar)
+1. Kennzeichen „behalten“ schützt (aus gmail_cleanup.js).
+2. Rechnungen und Zahlungen (Betreff: Rechnung, Mahnung, Zahlungserinnerung, Lastschrift, Kontoauszug) → Wichtig.
+3. Anwalt, Gericht, Behörden (Rechtsanwalt, Kanzlei, Gericht, Aktenzeichen, Finanzamt, Steuerbescheid, Bescheid, Behörde) → Wichtig.
+4. Verträge und Kündigungen → Wichtig.
+5. Spam von bekannten Diensten (Google, Facebook, Amazon, PayPal, Apple, Microsoft, LinkedIn, Xing, Dropbox) → Spam-Verdacht (aus gmail_cleanup.js).
+6. Newsletter mit Abmeldelink → Newsletter.
+7. Newsletter-Begriffe im Text (unsubscribe, abmelden, newsletter, abbestellen) → Newsletter (aus gmail_cleanup.js).
+
+Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcenter.de“, Sonderregel Geburtstage rrcenter.de nach 4 Tagen, „mingle“-Mails, Löschen alter Entwürfe, Tagesbericht per Mail. Olli kann diese als eigene Regeln anlegen; Sonderfristen je Regel sind möglich. Entwürfe-Löschen und Tagesbericht stehen in IDEEN.md.
+
+## 6. Funktionen und Stand
+| Funktion | Stand |
+|---|---|
+| Postfächer anlegen/bearbeiten/löschen, Anbieter-Vorschlag für IMAP-Server, Verbindungstest | 0.10.0 |
+| Regeln anlegen/bearbeiten/löschen/abschalten, Vorlagen | 0.10.0 |
+| Probelauf (liest neueste Mails aus Posteingang und Spam-Ordner, nur lesend) | 0.10.0 |
+| Protokoll, Export CSV | 0.10.0 |
+| Einstellungen in der DB (Fristen, Abruf, Start, KI, Fehlerberichte) | 0.10.0 |
+| Ausführen: Verschieben in Multinado-Papierkorb, Markieren, endgültiges Löschen, je Postfach scharf schaltbar | geplant, Opus-Review Pflicht |
+| Hintergrundbetrieb im Infobereich, Abruf alle n Minuten, Start mit Windows (Annahme 7) | geplant |
+| Liste „Wichtig“ mit Vorlage-Benachrichtigung | geplant |
+| KI-Anbindung (Claude, ChatGPT, Gemini, lokale KI über Ollama) für unklare Mails (Annahme 4) | geplant |
+| OAuth für Gmail und Microsoft 365/Outlook.com (Annahme 3) | geplant |
+| Import Absender-/Domainlisten CSV/XLSX, Export Regeln XLSX, wichtige Mails als EML speichern (Annahme 8) | geplant |
+| Testzeitraum, Fehlerberichte (Opt-in), Kauf per Token-Datei | geplant (Regelwerk) |
+
+## 7. Sicherheit und Datenschutz (Risikoprofil hoch, Annahme 5)
+- Alle Daten nur lokal (SQLite unter %LOCALAPPDATA%\Multinado\daten). Keine Cloud, kein Server des Herstellers für Mailinhalte.
+- Passwörter per Windows-DPAPI (aktueller Windows-Benutzer, mit Zusatzentropie) verschlüsselt; nur an den IMAP-Server des Anbieters gesendet; Verbindung immer verschlüsselt (SSL/TLS bzw. STARTTLS).
+- Version 0.10.0 öffnet Postfächer nur lesend (`FolderAccess.ReadOnly`, kein Setzen von „gelesen“).
+- Löschsicherheit (Annahme 6): zuerst nur Verschieben in den Multinado-Papierkorb (umkehrbar); endgültiges Löschen erst nach Frist. Neue Postfächer starten im Vorschau-Modus und müssen bewusst scharf geschaltet werden.
+- KI nur nach ausdrücklicher Zustimmung je Anbieter; übertragen werden höchstens Absender, Betreff und ein auf 500 Zeichen gekürzter Textauszug.
+- Fehlerberichte nur Opt-in, anonym, ohne Mailinhalte und Zugangsdaten.
+- Protokoll speichert Absender und Betreff (für Nachvollziehbarkeit), keine Mailtexte; Nutzer kann es leeren.
+- CSV-Export schützt vor Formel-Injektion.
+
+## 8. Technik
+C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–003), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung erst, wenn die Domain feststeht.
+
+## 9. Offene Entscheidungen
+- Domain (Annahme 2: multinado.de bei netcup) – bis dahin Platzhalter, keine Update-Prüfung.
+- Preismodell offen (Annahme 9).
+- Code-Signierung offen.
+- Rechtliche Prüfung des Datenschutztextes.
+
+## 10. Entscheidungen von Olli
+- 2026-12-17: Repo kleinzeichen/multinado wird weiterverwendet, kein lokales .git, Push über temporären Ordner.
+- 2026-12-17: gmail_cleanup.js ist fachliche Basis.
+- 2026-12-17: Programm-Icon aus „Multinado Basis Icon“ (16/32/48/256 px, Medien\).

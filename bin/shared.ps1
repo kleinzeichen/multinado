@@ -9,7 +9,7 @@ Set-StrictMode -Version 2
 
 if (-not $Quelle) {
     # Datenquelle (projekt.json) suchen: zuerst feste Stelle, sonst irgendwo unter src\ (ohne bin/obj)
-    $Quelle = Join-Path $Projekt 'src/Multinado/Resources'
+    $Quelle = Join-Path $Projekt 'src/Multinado.App/Resources'
     if (-not (Test-Path (Join-Path $Quelle 'projekt.json'))) {
         $f = Get-ChildItem -Path (Join-Path $Projekt 'src') -Filter projekt.json -Recurse -File -ErrorAction SilentlyContinue |
              Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } | Select-Object -First 1
