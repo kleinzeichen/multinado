@@ -6,19 +6,26 @@ desktop.ini
 *.bak
 *.log
 
-# Secrets
+# Geheimnisse
+ZUGAENGE_GEHEIM.md
 .env
-.env.*
+.env*
 secrets.*
 *.key
 *.pem
+zugang*
 
-# IDE
+# IDE / Build
+.vs/
 .vscode/
 .idea/
 *.code-workspace
-# Node
-node_modules/
-dist/
-.next/
-npm-debug.log
+*.user
+src/**/bin/
+src/**/obj/
+publish/
+
+# Nicht ins Git
+Auslieferung/
+Fehlerberichte/
+daten/

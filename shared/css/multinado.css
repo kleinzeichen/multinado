@@ -1,0 +1,59 @@
+/* Multinado Design-Tokens und Komponenten, identisch zum Programm. Automatisch erzeugt, nicht von Hand aendern. */
+
+:root {
+  /* Farben (aus dem Programm-Icon: Nachtblau, Himmelblau, Limettengruen) */
+  --mn-farbe-hintergrund: #0b182c;
+  --mn-farbe-hintergrund-flaeche: #0f2138;
+  --mn-farbe-hintergrund-erhoeht: #112a42;
+  --mn-farbe-rand: #1d4c67;
+  --mn-farbe-text: #e2f1ff;
+  --mn-farbe-text-gedaempft: #93c5fd;
+  --mn-farbe-primaer: #38bdf8;
+  --mn-farbe-primaer-hell: #7dd3fc;
+  --mn-farbe-primaer-dunkel: #1d4ed8;
+  --mn-farbe-akzent: #a3e635;
+  --mn-farbe-akzent-hell: #bef264;
+  --mn-farbe-akzent-dunkel: #65a30d;
+  --mn-farbe-erfolg: #a3e635;
+  --mn-farbe-warnung: #fbbf24;
+  --mn-farbe-fehler: #f87171;
+  /* Eckenradien (abgerundete Elemente wie im Programm) */
+  --mn-radius-klein: 6px;
+  --mn-radius-mittel: 10px;
+  --mn-radius-gross: 16px;
+  /* Abstaende */
+  --mn-abstand-xs: 4px;
+  --mn-abstand-s: 8px;
+  --mn-abstand-m: 16px;
+  --mn-abstand-l: 24px;
+  --mn-abstand-xl: 40px;
+  /* Neon-Leuchtschatten fuer Hervorhebungen */
+  --mn-leuchten-primaer: 0 0 12px rgba(56, 189, 248, 0.55);
+  --mn-leuchten-akzent: 0 0 12px rgba(163, 230, 53, 0.55);
+  /* Schriften (Systemschrift wie im Programm) */
+  --mn-schrift-text: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --mn-schrift-ueberschrift: "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+  --mn-schrift-code: Consolas, "Cascadia Mono", monospace;
+}
+
+/* Grundflaeche: dunkler Hintergrund, heller Text */
+.mn-body { background: var(--mn-farbe-hintergrund); color: var(--mn-farbe-text); font-family: var(--mn-schrift-text); }
+
+/* Seitenleiste wie im Programm */
+.mn-seitenleiste { background: var(--mn-farbe-hintergrund-flaeche); border-right: 1px solid var(--mn-farbe-rand); padding: var(--mn-abstand-m); }
+.mn-seitenleiste a { display: block; padding: var(--mn-abstand-s) var(--mn-abstand-m); border-radius: var(--mn-radius-mittel); color: var(--mn-farbe-text); text-decoration: none; }
+.mn-seitenleiste a.aktiv, .mn-seitenleiste a:hover { background: var(--mn-farbe-hintergrund-erhoeht); color: var(--mn-farbe-primaer); }
+
+/* Karte / Kachel */
+.mn-karte { background: var(--mn-farbe-hintergrund-flaeche); border: 1px solid var(--mn-farbe-rand); border-radius: var(--mn-radius-gross); padding: var(--mn-abstand-l); }
+
+/* Buttons: primaer (Himmelblau), Akzent (Limette), sekundaer (Rahmen) */
+.mn-button { display: inline-flex; align-items: center; gap: var(--mn-abstand-s); padding: var(--mn-abstand-s) var(--mn-abstand-l); border-radius: var(--mn-radius-mittel); border: 1px solid transparent; font-weight: 600; cursor: pointer; text-decoration: none; }
+.mn-button-primaer { background: var(--mn-farbe-primaer); color: var(--mn-farbe-hintergrund); }
+.mn-button-primaer:hover { box-shadow: var(--mn-leuchten-primaer); }
+.mn-button-akzent { background: var(--mn-farbe-akzent); color: var(--mn-farbe-hintergrund); }
+.mn-button-akzent:hover { box-shadow: var(--mn-leuchten-akzent); }
+.mn-button-sekundaer { background: transparent; color: var(--mn-farbe-text); border-color: var(--mn-farbe-rand); }
+
+/* Hinweisbox (z. B. Beta, Version) */
+.mn-hinweis { border-left: 4px solid var(--mn-farbe-akzent); background: var(--mn-farbe-hintergrund-erhoeht); padding: var(--mn-abstand-m); border-radius: var(--mn-radius-klein); }

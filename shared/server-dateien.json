@@ -1,0 +1,56 @@
+{
+    "hinweis":  "Upload-Ordner = Hauptverzeichnis der Webseite. Eintraege mit besitzer \"programm\" niemals aendern, ueberschreiben oder loeschen.",
+    "nichtAnfassen":  [
+                          {
+                              "pfad":  "releases/",
+                              "grund":  "Programm-Pakete, release.json, versionsverlauf.json (vom Programmprojekt geschrieben)"
+                          },
+                          {
+                              "pfad":  "api/",
+                              "grund":  "Programm-Schnittstellen (PHP) und deren Konfiguration"
+                          },
+                          {
+                              "pfad":  "*config.php",
+                              "grund":  "Konfigdateien mit Zugangsdaten"
+                          },
+                          {
+                              "pfad":  "*/.htaccess",
+                              "grund":  ".htaccess in Unterordnern gehoert dem Programmprojekt"
+                          }
+                      ],
+    "gehoertWebseite":  [
+                            {
+                                "pfad":  ".htaccess",
+                                "grund":  "Nur im Hauptverzeichnis; schreibt allein das Webseiten-Projekt"
+                            }
+                        ],
+    "nurAufDemServer":  [
+                            {
+                                "pfad":  "api/daten/",
+                                "grund":  "Laufzeitdaten, die erst auf dem Server entstehen"
+                            }
+                        ],
+    "uploadStruktur":  [
+                           {
+                               "pfad":  "api/",
+                               "typ":  "ordner",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/",
+                               "typ":  "ordner",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/release.json",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           },
+                           {
+                               "pfad":  "releases/versionsverlauf.json",
+                               "typ":  "datei",
+                               "besitzer":  "programm"
+                           }
+                       ],
+    "erzeugt":  "2026-12-17T14:06:26+01:00"
+}

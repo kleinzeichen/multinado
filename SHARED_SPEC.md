@@ -1,7 +1,7 @@
 # SHARED_SPEC – Übergabeordner shared\ für die Webseite (Stand 16.12.2026)
 
 Die Webseite ("Multinado Webseite") ist ein eigenes Projekt. Dieses Projekt liefert ihr alles in `shared\` im Projektordner. Die Webseite liest nur aus `shared\` und fasst nichts anderes an.
-Umsetzung startet, sobald es eine erste Setup-Datei gibt. Bis dahin: nur Spezifikation pflegen, nichts erzeugen.
+Umgesetzt 17.12.2026: `bin\shared.ps1`, einzige Datenquelle `src\Multinado\Resources\projekt.json` (+ `versionsverlauf.json`, `Rechtliches\*.md`), Aufruf am Ende von `bin\paket.ps1`; Velopack-Setup `Multinado-win-Setup.exe`, Version aus `src\Directory.Build.props`. Ohne Setup schreibt release.json „noch kein Release“.
 
 ## Regeln für shared\
 - Erzeugt von `bin\shared.ps1`, am Ende jedes Pakets/Builds automatisch aufgerufen. Nie von Hand pflegen.
@@ -34,14 +34,12 @@ Version, Größe, Hash, Änderungsliste nie fest in die Webseite einbauen. Bei j
 2. Der Webseite per `shared\README.md` mitteilen, was sich geändert hat.
 3. Erst nach Ollis Meldung "hochgeladen": Live-URLs prüfen, dann Git-Tag "live".
 
-## Stand Ist/Fehlt (16.12.2026)
+## Stand (17.12.2026)
 | Punkt | Stand |
 |---|---|
-| Projektordner, GitHub-Repo kleinzeichen/Multinado | vorhanden |
-| Medien\ (Screenshot, 5 Bilder, multinado_icon.svg.json) | vorhanden, noch nicht eingeordnet |
-| Programm/Setup, Version, Hash, Update-Paket | fehlt |
-| Auslieferung\, releases\, api\ | fehlt |
-| bin\shared.ps1, shared\ | fehlt |
-| Impressum, Datenschutz, Lizenz-/Testzeit-Modell, Produkttexte | fehlt |
-| Adressen-Quelle im Code (Basis-URL, Download, Kontakt) | fehlt |
-| Logo-/Icon-Varianten, Favicons, CSS-Variablen | fehlt (nur Icon-Entwurf in Medien\) |
+| bin\shared.ps1, shared\, Auslieferung\releases\ + api\ | umgesetzt |
+| Adressen/Produkt/Design/Server-Regeln | eine Quelle: src\Multinado\Resources\projekt.json |
+| Impressum, Datenschutz (Entwurf) | src\Multinado\Resources\Rechtliches\ |
+| Logo/Marke 16–1024, Favicons, apple-touch-icon, CSS | erzeugt aus Medien\ |
+| Domain, Lizenz-/Testzeit-Modell | offen (Platzhalter OFFEN, Skript warnt) |
+| Programm/Setup/Update-Paket, Screenshots | fehlt |

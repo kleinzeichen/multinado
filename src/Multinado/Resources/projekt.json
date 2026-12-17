@@ -1,0 +1,253 @@
+{
+  "_hinweis": "Einzige Quelle fuer Adressen, Produkt- und Designdaten. Programm und Webseiten-Uebergabe lesen nur von hier.",
+  "version": "0.1.0",
+  "offen": [
+    "adressen.basisUrl: Domain noch nicht festgelegt (Hosting netcup)",
+    "produkt.lizenzmodell.preis: Preismodell offen"
+  ],
+  "adressen": {
+    "basisUrl": "https://OFFEN-domain.invalid",
+    "kontaktEmail": "kontakt@kleinzeichen.de",
+    "herstellerWebseite": "https://kleinzeichen.de",
+    "pfade": {
+      "start": "/",
+      "download": "/download",
+      "kontakt": "/kontakt",
+      "impressum": "/impressum",
+      "datenschutz": "/datenschutz",
+      "releases": "/releases/",
+      "update": "/releases/release.json"
+    },
+    "alteDomains": []
+  },
+  "produkt": {
+    "name": "Multinado",
+    "kurzbeschreibung": "Multinado sichtet regelmäßig alle Ihre E-Mail-Postfächer, sortiert Unerwünschtes sofort aus, räumt Newsletter nach Frist automatisch weg und legt Ihnen nur das vor, was wirklich wichtig ist – etwa Post vom Anwalt oder Rechnungen.",
+    "zielgruppe": [
+      "Selbstständige und Freiberufler mit mehreren Postfächern",
+      "Kleine Büros und Vereine",
+      "Privatpersonen, die von Newslettern und Werbung überflutet werden"
+    ],
+    "funktionen": [
+      {
+        "titel": "Alle Postfächer an einem Ort",
+        "text": "Beliebig viele E-Mail-Konten (IMAP) einbinden, z. B. Gmail, GMX, Web.de, Outlook oder eigene Domain.",
+        "status": "geplant"
+      },
+      {
+        "titel": "Sofort aussortieren",
+        "text": "Unerwünschte Mails landen direkt im Multinado-Papierkorb.",
+        "status": "geplant"
+      },
+      {
+        "titel": "Newsletter mit Frist",
+        "text": "Newsletter und Werbung bleiben eine einstellbare Zeit sichtbar (z. B. 3 Tage) und werden dann aussortiert.",
+        "status": "geplant"
+      },
+      {
+        "titel": "Papierkorb mit Verfallsdatum",
+        "text": "Nach einer einstellbaren Frist (z. B. 30 Tage) wird der Papierkorb geleert – auch auf dem Mailserver.",
+        "status": "geplant"
+      },
+      {
+        "titel": "Wichtiges zuerst",
+        "text": "Sie legen fest, was Ihnen sofort vorgelegt wird: Anwalt, Rechnungen, Behörden, bestimmte Absender.",
+        "status": "geplant"
+      },
+      {
+        "titel": "Fertige Filtervorlagen",
+        "text": "Durchdachte Standardregeln funktionieren ohne jede Einrichtung.",
+        "status": "geplant"
+      },
+      {
+        "titel": "Optional mit KI",
+        "text": "Für noch bessere Einordnung kann ein eigenes KI-Konto angebunden werden, z. B. Claude, ChatGPT oder Gemini – auch kostenlose Zugänge.",
+        "status": "geplant"
+      }
+    ],
+    "systemvoraussetzungen": {
+      "betriebssystem": "Windows 10 (64 Bit) oder neuer, x64",
+      "internet": "Internetverbindung für den Postfachabruf",
+      "postfach": "E-Mail-Konto mit IMAP-Zugang",
+      "ki": "optional: eigenes Konto bei einem KI-Anbieter",
+      "installation": "Setup ohne zusätzliche Laufzeitumgebung; Verknüpfung auf Desktop und im Startmenü"
+    },
+    "lizenzmodell": {
+      "testzeit": "Beta: 30 Tage ab Installation bzw. Update je Beta-Version. Ab der ersten Vollversion: 30 Tage ab deren Installation.",
+      "nachAblauf": "Programm bleibt lesbar, Export bleibt möglich; Änderungen erst nach Kauf.",
+      "kauf": "Später per Lizenzdatei",
+      "preis": "OFFEN"
+    },
+    "datenschutzKurz": [
+      "Multinado läuft nur auf Ihrem PC. Ihre E-Mails werden nicht auf Server des Herstellers oder in eine Cloud übertragen.",
+      "Zugangsdaten zu Ihren Postfächern werden verschlüsselt nur auf Ihrem PC gespeichert.",
+      "Nur wenn Sie selbst eine KI anbinden, werden zur Einordnung Auszüge einzelner E-Mails an den von Ihnen gewählten KI-Anbieter übermittelt.",
+      "Fehlerberichte sind standardmäßig aus; auf Wunsch werden sie anonym nur an den Server des Herstellers gesendet.",
+      "Bei der Update-Prüfung wird nur die Versionsnummer abgefragt."
+    ],
+    "hersteller": {
+      "herausgeber": "kleinzeichen",
+      "name": "Medienproduktion Olaf Klein",
+      "anschrift": "Herderstraße 91d, 40721 Hilden",
+      "land": "Deutschland"
+    },
+    "status": "Beta in Entwicklung (Versionen 0.x)"
+  },
+  "design": {
+    "farben": {
+      "hintergrund": "#0b182c",
+      "hintergrundFlaeche": "#0f2138",
+      "hintergrundErhoeht": "#112a42",
+      "rand": "#1d4c67",
+      "text": "#e2f1ff",
+      "textGedaempft": "#93c5fd",
+      "primaer": "#38bdf8",
+      "primaerHell": "#7dd3fc",
+      "primaerDunkel": "#1d4ed8",
+      "akzent": "#a3e635",
+      "akzentHell": "#bef264",
+      "akzentDunkel": "#65a30d",
+      "erfolg": "#a3e635",
+      "warnung": "#fbbf24",
+      "fehler": "#f87171"
+    },
+    "schriften": {
+      "text": {
+        "familie": "\"Segoe UI\", system-ui, -apple-system, Roboto, Arial, sans-serif",
+        "hinweis": "Systemschrift wie im Programm (WPF, Windows: Segoe UI)"
+      },
+      "ueberschrift": {
+        "familie": "\"Segoe UI Semibold\", \"Segoe UI\", system-ui, sans-serif",
+        "gewicht": 600
+      },
+      "code": {
+        "familie": "Consolas, \"Cascadia Mono\", monospace"
+      }
+    },
+    "radius": {
+      "klein": "6px",
+      "mittel": "10px",
+      "gross": "16px"
+    },
+    "abstand": {
+      "xs": "4px",
+      "s": "8px",
+      "m": "16px",
+      "l": "24px",
+      "xl": "40px"
+    },
+    "leuchten": {
+      "primaer": "0 0 12px rgba(56, 189, 248, 0.55)",
+      "akzent": "0 0 12px rgba(163, 230, 53, 0.55)"
+    },
+    "stil": "Dunkles Nachtblau, Neon-Leuchtkanten in Himmelblau und Limettengrün (wie das Programm-Icon)."
+  },
+  "webseite": {
+    "navigation": [
+      {
+        "titel": "Start",
+        "pfad": "start"
+      },
+      {
+        "titel": "Funktionen",
+        "anker": "#funktionen"
+      },
+      {
+        "titel": "Download",
+        "pfad": "download"
+      },
+      {
+        "titel": "Kontakt",
+        "pfad": "kontakt"
+      }
+    ],
+    "fussleiste": [
+      {
+        "titel": "Impressum",
+        "pfad": "impressum"
+      },
+      {
+        "titel": "Datenschutz",
+        "pfad": "datenschutz"
+      }
+    ],
+    "seitenwuensche": [
+      "Startseite: Logo, Kurzbeschreibung, großer Download-Knopf mit Version und Größe (zur Laufzeit geladen)",
+      "Funktionen: Kacheln aus produkt.json/funktionen",
+      "Download: Version, Datum, Größe, SHA-256, Systemvoraussetzungen, Versionsverlauf (zur Laufzeit geladen)",
+      "Kontakt, Impressum, Datenschutz als eigene Seiten",
+      "Look and Feel wie das Programm: dunkles Design, Farben und Schriften aus css/multinado.css"
+    ]
+  },
+  "bilder": [
+    {
+      "quelle": "Medien/Logo.png",
+      "ziel": "logo-dunkel.png",
+      "zweck": "App-Icon mit eigenem dunklen Hintergrund; für dunkle Flächen und Kopfbereich"
+    },
+    {
+      "quelle": "Medien/image_39875da7.png",
+      "ziel": "logo-transparent.png",
+      "zweck": "Bildmarke ohne Hintergrund; für helle und farbige Flächen"
+    },
+    {
+      "quelle": "Medien/multinado_icon.svg.json",
+      "ziel": "marke.svg",
+      "zweck": "Bildmarke als Vektor (SVG), frei skalierbar",
+      "svgReparieren": true
+    },
+    {
+      "quelle": "Medien/image_3196fa14.jpg",
+      "ziel": "motiv-1.jpg",
+      "zweck": "Stimmungsbild (Zweck noch offen)"
+    },
+    {
+      "quelle": "Medien/image_81cf05aa.jpg",
+      "ziel": "motiv-2.jpg",
+      "zweck": "Stimmungsbild (Zweck noch offen)"
+    },
+    {
+      "quelle": "Medien/image_e0292af3.jpg",
+      "ziel": "motiv-3.jpg",
+      "zweck": "Stimmungsbild (Zweck noch offen)"
+    },
+    {
+      "quelle": "Medien/image_43ab36c5.jpg",
+      "ziel": "motiv-breit.jpg",
+      "zweck": "Breites Titelbild / Hero (Zweck noch offen)"
+    }
+  ],
+  "markeQuelle": "Medien/Logo.png",
+  "server": {
+    "geschuetzt": [
+      {
+        "pfad": "releases/",
+        "grund": "Programm-Pakete, release.json, versionsverlauf.json (vom Programmprojekt geschrieben)"
+      },
+      {
+        "pfad": "api/",
+        "grund": "Programm-Schnittstellen (PHP) und deren Konfiguration"
+      },
+      {
+        "pfad": "*config.php",
+        "grund": "Konfigdateien mit Zugangsdaten"
+      }
+    ],
+    "nurAufDemServer": [
+      {
+        "pfad": "api/daten/",
+        "grund": "Laufzeitdaten, die erst auf dem Server entstehen"
+      }
+    ],
+    "gehoertWebseite": [
+      {
+        "pfad": ".htaccess",
+        "grund": "Nur im Hauptverzeichnis; schreibt allein das Webseiten-Projekt"
+      }
+    ]
+  },
+  "setup": {
+    "name": "Multinado-win-Setup.exe",
+    "paketMuster": "Multinado-*-full.nupkg"
+  }
+}

@@ -1,0 +1,81 @@
+{
+    "adressen":  {
+                     "basisUrl":  "https://OFFEN-domain.invalid",
+                     "download":  "https://OFFEN-domain.invalid/download",
+                     "kontakt":  "https://OFFEN-domain.invalid/kontakt",
+                     "kontaktEmail":  "kontakt@kleinzeichen.de",
+                     "impressum":  "https://OFFEN-domain.invalid/impressum",
+                     "datenschutz":  "https://OFFEN-domain.invalid/datenschutz",
+                     "herstellerWebseite":  "https://kleinzeichen.de",
+                     "laufzeitRelease":  "https://OFFEN-domain.invalid/releases/release.json",
+                     "laufzeitVersionsverlauf":  "https://OFFEN-domain.invalid/releases/versionsverlauf.json"
+                 },
+    "navigation":  [
+                       {
+                           "titel":  "Start",
+                           "url":  "https://OFFEN-domain.invalid/"
+                       },
+                       {
+                           "titel":  "Funktionen",
+                           "anker":  "#funktionen"
+                       },
+                       {
+                           "titel":  "Download",
+                           "url":  "https://OFFEN-domain.invalid/download"
+                       },
+                       {
+                           "titel":  "Kontakt",
+                           "url":  "https://OFFEN-domain.invalid/kontakt"
+                       }
+                   ],
+    "fussleiste":  [
+                       {
+                           "titel":  "Impressum",
+                           "url":  "https://OFFEN-domain.invalid/impressum"
+                       },
+                       {
+                           "titel":  "Datenschutz",
+                           "url":  "https://OFFEN-domain.invalid/datenschutz"
+                       }
+                   ],
+    "seitenwuensche":  [
+                           "Startseite: Logo, Kurzbeschreibung, großer Download-Knopf mit Version und Größe (zur Laufzeit geladen)",
+                           "Funktionen: Kacheln aus produkt.json/funktionen",
+                           "Download: Version, Datum, Größe, SHA-256, Systemvoraussetzungen, Versionsverlauf (zur Laufzeit geladen)",
+                           "Kontakt, Impressum, Datenschutz als eigene Seiten",
+                           "Look and Feel wie das Programm: dunkles Design, Farben und Schriften aus css/multinado.css"
+                       ],
+    "farben":  {
+                   "hintergrund":  "#0b182c",
+                   "hintergrundFlaeche":  "#0f2138",
+                   "hintergrundErhoeht":  "#112a42",
+                   "rand":  "#1d4c67",
+                   "text":  "#e2f1ff",
+                   "textGedaempft":  "#93c5fd",
+                   "primaer":  "#38bdf8",
+                   "primaerHell":  "#7dd3fc",
+                   "primaerDunkel":  "#1d4ed8",
+                   "akzent":  "#a3e635",
+                   "akzentHell":  "#bef264",
+                   "akzentDunkel":  "#65a30d",
+                   "erfolg":  "#a3e635",
+                   "warnung":  "#fbbf24",
+                   "fehler":  "#f87171"
+               },
+    "schriften":  {
+                      "text":  {
+                                   "familie":  "\"Segoe UI\", system-ui, -apple-system, Roboto, Arial, sans-serif",
+                                   "hinweis":  "Systemschrift wie im Programm (WPF, Windows: Segoe UI)"
+                               },
+                      "ueberschrift":  {
+                                           "familie":  "\"Segoe UI Semibold\", \"Segoe UI\", system-ui, sans-serif",
+                                           "gewicht":  600
+                                       },
+                      "code":  {
+                                   "familie":  "Consolas, \"Cascadia Mono\", monospace"
+                               }
+                  },
+    "stil":  "Dunkles Nachtblau, Neon-Leuchtkanten in Himmelblau und Limettengrün (wie das Programm-Icon).",
+    "css":  "css/multinado.css",
+    "erzeugt":  "2026-12-17T14:06:26+01:00"
+}
