@@ -33,7 +33,9 @@ public sealed class DatenbankTests : IDisposable
         var e = new EinstellungenRepository(_db);
         Assert.Equal(3, e.Ganzzahl("fristen.newsletter_tage"));
         Assert.Equal(30, e.Ganzzahl("fristen.papierkorb_tage"));
-        Assert.False(e.Wahrheit("fehlerbericht.aktiv"));
+        Assert.Equal("Jedes Mal fragen", e.Text("fehlerbericht.modus"));
+        Assert.True(e.Wahrheit("protokoll.aktiv"));
+        Assert.Equal("", e.Text("ki.api_schluessel"));
         foreach (var x in e.Alle())
         {
             Assert.False(string.IsNullOrWhiteSpace(x.Hilfe));
@@ -86,6 +88,38 @@ public sealed class DatenbankTests : IDisposable
         Assert.Equal("Neu", repo.Alle().Single().Name);
         repo.Loeschen(gelesen.Id);
         Assert.Empty(repo.Alle());
+    }
+
+    [Fact]
+    public void Protokoll_zeigt_letzten_Lauf_und_laedt_aeltere()
+    {
+        var p = new ProtokollRepository(_db);
+        var m = new MailKopf("a@b.de", "x", DateTimeOffset.Now);
+        var e = Regelwerk.Entscheiden(m, [], DateTimeOffset.Now, 3);
+        var l1 = p.NeuerLauf();
+        for (var i = 0; i < 3; i++) p.Schreiben(l1, null, m, e, true);
+        var l2 = p.NeuerLauf();
+        p.Schreiben(l2, null, m, e, true);
+        p.Schreiben(l2, null, m, e, true);
+        Assert.Equal(l2, p.LetzterLauf()!.Id);
+        var letzter = p.EintraegeDesLaufs(l2);
+        Assert.Equal(2, letzter.Count);
+        var aeltere = p.Aeltere(letzter.Min(x => x.Id), 2);
+        Assert.Equal(2, aeltere.Count);
+        Assert.Single(p.Aeltere(aeltere.Min(x => x.Id)));
+        p.Leeren();
+        Assert.Null(p.LetzterLauf());
+    }
+
+    [Fact]
+    public void Regeln_alle_an_und_aus()
+    {
+        var r = new RegelnRepository(_db);
+        r.AlleAktivSetzen(false);
+        Assert.All(r.Alle(), x => Assert.False(x.Aktiv));
+        var id = r.Alle()[0].Id;
+        r.AktivSetzen(id, true);
+        Assert.Single(r.Alle(), x => x.Aktiv);
     }
 
     [Fact]

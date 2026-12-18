@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using Multinado.Domain;
 
@@ -24,17 +25,29 @@ public sealed record RegelZeile(Regel Regel)
 public sealed class RegelnView : UserControl
 {
     readonly DataGrid _tabelle = new();
+    readonly Button _alle = UiHelfer.Knopf("Alle einschalten", (_, _) => { }, true);
 
     public RegelnView()
     {
         var oben = new StackPanel();
+        _alle.Click += (_, _) => AlleUmschalten();
         oben.Children.Add(UiHelfer.Titel("Regeln"));
         oben.Children.Add(UiHelfer.Hinweis("Regeln legen fest, wie Multinado Mails einordnet. Passen mehrere Regeln, gilt: Geschützt vor Wichtig vor Spam-Verdacht vor Unerwünscht vor Newsletter. So landet eine Rechnung nie im Papierkorb, nur weil sie auch einen Abmeldelink hat."));
         oben.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Neue Regel …", (_, _) => Bearbeiten(null)),
             UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Bearbeiten(z.Regel); }, true),
-            UiHelfer.Knopf("Löschen", (_, _) => Loeschen(), true)));
-        _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Aktiv", Binding = new Binding("Aktiv") { Mode = BindingMode.OneWay }, Width = new DataGridLength(60) });
+            UiHelfer.Knopf("Löschen", (_, _) => Loeschen(), true),
+            _alle));
+        _alle.ToolTip = "Schaltet alle Regeln auf einmal ein oder aus. Einzelne Regeln schaltest du mit dem Haken in der Spalte „Aktiv“.";
+        var haken = new FrameworkElementFactory(typeof(CheckBox));
+        haken.SetBinding(ToggleButton.IsCheckedProperty, new Binding("Aktiv") { Mode = BindingMode.OneWay });
+        haken.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        haken.SetValue(ToolTipProperty, "Regel ein- oder ausschalten (wird sofort gespeichert)");
+        haken.AddHandler(ToggleButton.ClickEvent, new RoutedEventHandler((s, _) =>
+        {
+            if (s is CheckBox { DataContext: RegelZeile z } c) { App.Regeln.AktivSetzen(z.Regel.Id, c.IsChecked == true); Laden(); }
+        }));
+        _tabelle.Columns.Add(new DataGridTemplateColumn { Header = "Aktiv", CellTemplate = new DataTemplate { VisualTree = haken }, Width = new DataGridLength(60) });
         foreach (var (kopf, feld, breite) in new[] { ("Name", "Name", 230.0), ("Wenn …", "Bedingung", 330.0), ("… dann", "Einordnung", 290.0), ("Frist", "Frist", 80.0) })
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
         _tabelle.MouseDoubleClick += (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Bearbeiten(z.Regel); };
@@ -45,12 +58,27 @@ public sealed class RegelnView : UserControl
         Laden();
     }
 
-    void Laden() => _tabelle.ItemsSource = App.Regeln.Alle().Select(r => new RegelZeile(r)).ToList();
+    void Laden()
+    {
+        var regeln = App.Regeln.Alle();
+        _tabelle.ItemsSource = regeln.Select(r => new RegelZeile(r)).ToList();
+        _alleAn = regeln.Count > 0 && regeln.All(r => r.Aktiv);
+        _alle.Content = _alleAn ? "Alle ausschalten" : "Alle einschalten";
+        _alle.IsEnabled = regeln.Count > 0;
+    }
+
+    bool _alleAn;
+
+    void AlleUmschalten()
+    {
+        App.Regeln.AlleAktivSetzen(!_alleAn);
+        Laden();
+    }
 
     void Loeschen()
     {
         if (_tabelle.SelectedItem is not RegelZeile z) return;
-        if (!UiHelfer.Frage($"Regel „{z.Name}“ löschen?")) return;
+        if (!UiHelfer.Frage($"Regel „{z.Name}“ löschen?\n\nWenn du sie nur vorübergehend nicht brauchst, nimm stattdessen den Haken in der Spalte „Aktiv“ heraus.", "Löschen", "Abbrechen")) return;
         App.Regeln.Loeschen(z.Regel.Id);
         Laden();
     }
@@ -82,17 +110,15 @@ public sealed class RegelnView : UserControl
         Sichtbarkeit();
 
         var g = UiHelfer.Formular();
-        UiHelfer.Zeile(g, "Name", name, "Kurze Beschreibung, damit du die Regel in der Liste und im Protokoll wiedererkennst.");
-        UiHelfer.Zeile(g, "Prüfen", feld, "Welcher Teil der Mail angesehen wird. „Absender-Domain“ ist der Teil hinter dem @, z. B. bank.de.");
-        UiHelfer.Zeile(g, "Vergleich", vergleich, "„enthält“ findet den Begriff irgendwo, „endet mit“ eignet sich für Domains. Groß- und Kleinschreibung spielt keine Rolle.");
-        UiHelfer.Zeile(g, "Suchbegriffe", werte, "Ein Begriff pro Zeile. Die Regel greift, sobald einer davon passt.");
-        UiHelfer.Zeile(g, "Einordnung", kategorie, "Was mit passenden Mails geschehen soll.");
-        UiHelfer.Zeile(g, "Eigene Frist (Tage)", frist, "Nur bei Newslettern: so lange bleibt die Mail sichtbar. Leer lassen für den Standard aus den Einstellungen.");
-        UiHelfer.Zeile(g, "Reihenfolge", reihenfolge, "Kleinere Zahlen werden zuerst geprüft. Wichtig nur, wenn mehrere Regeln derselben Art passen.");
-        UiHelfer.Zeile(g, "", aktiv, "Ausgeschaltete Regeln bleiben gespeichert, werden aber nicht angewendet.");
+        const string T = "Regel bearbeiten";
+        foreach (var (feldName, eingabe) in new (string, FrameworkElement)[] { ("Name", name), ("Prüfen", feld), ("Vergleich", vergleich), ("Suchbegriffe", werte), ("Einordnung", kategorie), ("Eigene Frist (Tage)", frist), ("Reihenfolge", reihenfolge) })
+            UiHelfer.Zeile(g, T, feldName, eingabe);
+        UiHelfer.Zeile(g, T, "Regel ist eingeschaltet", aktiv, "");
+
 
         var p = new StackPanel();
         p.Children.Add(g);
+        p.Children.Add(UiHelfer.Erklaerung(T, ("Name", name), ("Prüfen", feld), ("Vergleich", vergleich), ("Suchbegriffe", werte), ("Einordnung", kategorie), ("Eigene Frist (Tage)", frist), ("Reihenfolge", reihenfolge), ("Regel ist eingeschaltet", aktiv)));
         Window? fenster = null;
         p.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Speichern", (_, _) =>
@@ -114,7 +140,7 @@ public sealed class RegelnView : UserControl
             }),
             UiHelfer.Knopf("Abbrechen", (_, _) => fenster!.DialogResult = false, true)));
         p.Children.Add(fehler);
-        fenster = UiHelfer.Dialog(r.Id == 0 ? "Neue Regel" : "Regel bearbeiten", UiHelfer.Rollbar(p), 680, 680);
+        fenster = UiHelfer.Dialog(r.Id == 0 ? "Neue Regel" : "Regel bearbeiten", UiHelfer.Rollbar(p), 700, 760, hilfeThema: T);
         if (fenster.ShowDialog() == true) Laden();
     }
 }

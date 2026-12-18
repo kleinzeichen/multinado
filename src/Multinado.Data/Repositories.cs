@@ -182,23 +182,46 @@ public sealed class RegelnRepository(Datenbank db)
         using var cmd = c.Befehl("DELETE FROM regel WHERE id = $id", ("$id", id));
         cmd.ExecuteNonQuery();
     }
+
+    public void AktivSetzen(long id, bool aktiv)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("UPDATE regel SET aktiv = $a WHERE id = $id", ("$a", aktiv ? 1 : 0), ("$id", id));
+        cmd.ExecuteNonQuery();
+    }
+
+    public void AlleAktivSetzen(bool aktiv)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("UPDATE regel SET aktiv = $a", ("$a", aktiv ? 1 : 0));
+        cmd.ExecuteNonQuery();
+    }
 }
+
+public sealed record LaufInfo(long Id, string Beginn, string Art, int Anzahl);
 
 public sealed class ProtokollRepository(Datenbank db)
 {
-    public void Schreiben(long? kontoId, MailKopf m, Entscheidung e, bool vorschau)
+    const string Spalten = "id, zeit, konto_id, absender, betreff, datum, kategorie, aktion, regel_name, vorschau";
+
+    public long NeuerLauf(string art = "Probelauf")
     {
         using var c = db.Oeffnen();
-        using var cmd = c.Befehl("INSERT INTO protokoll (konto_id, absender, betreff, datum, kategorie, aktion, regel_name, vorschau) VALUES ($k,$a,$b,$d,$kat,$akt,$r,$v)",
-            ("$k", kontoId), ("$a", m.Absender), ("$b", m.Betreff), ("$d", m.Datum.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)),
+        using var cmd = c.Befehl("INSERT INTO lauf (art) VALUES ($a); SELECT last_insert_rowid();", ("$a", art));
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    public void Schreiben(long? laufId, long? kontoId, MailKopf m, Entscheidung e, bool vorschau)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("INSERT INTO protokoll (lauf_id, konto_id, absender, betreff, datum, kategorie, aktion, regel_name, vorschau) VALUES ($l,$k,$a,$b,$d,$kat,$akt,$r,$v)",
+            ("$l", laufId), ("$k", kontoId), ("$a", m.Absender), ("$b", m.Betreff), ("$d", m.Datum.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)),
             ("$kat", e.Einordnung.Kategorie.ToString()), ("$akt", e.Aktion.ToString()), ("$r", e.Einordnung.Regel?.Name), ("$v", vorschau ? 1 : 0));
         cmd.ExecuteNonQuery();
     }
 
-    public List<ProtokollEintrag> Neueste(int anzahl = 500)
+    static List<ProtokollEintrag> Lesen(SqliteCommand cmd)
     {
-        using var c = db.Oeffnen();
-        using var cmd = c.Befehl("SELECT id, zeit, konto_id, absender, betreff, datum, kategorie, aktion, regel_name, vorschau FROM protokoll ORDER BY id DESC LIMIT $n", ("$n", anzahl));
         using var r = cmd.ExecuteReader();
         var l = new List<ProtokollEintrag>();
         while (r.Read())
@@ -206,10 +229,36 @@ public sealed class ProtokollRepository(Datenbank db)
         return l;
     }
 
+    /// <summary>Der jüngste Lauf, der Einträge hat (oder null).</summary>
+    public LaufInfo? LetzterLauf()
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("SELECT l.id, l.beginn, l.art, COUNT(p.id) FROM lauf l JOIN protokoll p ON p.lauf_id = l.id GROUP BY l.id ORDER BY l.id DESC LIMIT 1");
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? new LaufInfo(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3)) : null;
+    }
+
+    public List<ProtokollEintrag> EintraegeDesLaufs(long laufId)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl($"SELECT {Spalten} FROM protokoll WHERE lauf_id = $l ORDER BY id DESC", ("$l", laufId));
+        return Lesen(cmd);
+    }
+
+    /// <summary>Ältere Einträge (id kleiner als <paramref name="vorId"/>), neueste zuerst.</summary>
+    public List<ProtokollEintrag> Aeltere(long vorId, int anzahl = 500)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl($"SELECT {Spalten} FROM protokoll WHERE id < $v ORDER BY id DESC LIMIT $n", ("$v", vorId), ("$n", anzahl));
+        return Lesen(cmd);
+    }
+
+    public List<ProtokollEintrag> Neueste(int anzahl = 500) => Aeltere(long.MaxValue, anzahl);
+
     public void Leeren()
     {
         using var c = db.Oeffnen();
-        using var cmd = c.Befehl("DELETE FROM protokoll");
+        using var cmd = c.Befehl("DELETE FROM protokoll; DELETE FROM lauf;");
         cmd.ExecuteNonQuery();
     }
 }

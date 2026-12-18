@@ -59,8 +59,14 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 | Regeln anlegen/bearbeiten/löschen/abschalten, Vorlagen | 0.10.0 |
 | Probelauf (liest neueste Mails aus Posteingang und Spam-Ordner, nur lesend) | 0.10.0 |
 | Protokoll, Export CSV | 0.10.0 |
+| Protokoll je Lauf, ältere Einträge nachladen, abschaltbar mit Warnung | 0.10.1 |
+| Hilfefenster (eigener Thread, neben der App nutzbar), Erklärung je Eingabefeld, Dialog-Hilfe | 0.10.1 |
+| Eigene Meldungsdialoge statt Windows-MessageBox | 0.10.1 |
+| Regeln in der Liste ein-/ausschalten, „Alle ein/aus“ | 0.10.1 |
+| Absturzberichte: Abfrage nach Fehler, Modus Fragen/Immer/Nie, Postausgang lokal | 0.10.1 (Server-Skript offen) |
+| KI-Zugangsdaten (API-Schlüssel DPAPI, Modell, Ollama-Adresse) | 0.10.1 (Anbindung geplant) |
 | Einstellungen in der DB (Fristen, Abruf, Start, KI, Fehlerberichte) | 0.10.0 |
-| Ausführen: Verschieben in Multinado-Papierkorb, Markieren, endgültiges Löschen, je Postfach scharf schaltbar | geplant, Opus-Review Pflicht |
+| Ausführen: Verschieben in Multinado-Papierkorb, Markieren, endgültiges Löschen nach Frist je Mail, Button „Papierkorb leeren“, je Postfach scharf schaltbar | geplant, gründliche Prüfung Pflicht (Opus erst nach Freigabe durch Olli) |
 | Hintergrundbetrieb im Infobereich, Abruf alle n Minuten, Start mit Windows (Annahme 7) | geplant |
 | Liste „Wichtig“ mit Vorlage-Benachrichtigung | geplant |
 | KI-Anbindung (Claude, ChatGPT, Gemini, lokale KI über Ollama) für unklare Mails (Annahme 4) | geplant |
@@ -74,12 +80,14 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 - Version 0.10.0 öffnet Postfächer nur lesend (`FolderAccess.ReadOnly`, kein Setzen von „gelesen“).
 - Löschsicherheit (Annahme 6): zuerst nur Verschieben in den Multinado-Papierkorb (umkehrbar); endgültiges Löschen erst nach Frist. Neue Postfächer starten im Vorschau-Modus und müssen bewusst scharf geschaltet werden.
 - KI nur nach ausdrücklicher Zustimmung je Anbieter; übertragen werden höchstens Absender, Betreff und ein auf 500 Zeichen gekürzter Textauszug.
-- Fehlerberichte nur Opt-in, anonym, ohne Mailinhalte und Zugangsdaten.
+- Absturzberichte (Programmfehler, keine Mails): Standard „Jedes Mal fragen“; Bericht wird vor dem Senden gezeigt, E-Mail-Adressen und Dateipfade werden entfernt; Ablage %LOCALAPPDATA%\Multinado\logs\absturz, Versand nur per POST an {basisUrl}/api/fehler.php, solange keine Domain feststeht bleibt er im Postausgang.
+- KI-API-Schlüssel per DPAPI verschlüsselt in der DB (Typ „geheim“).
+- Papierkorb: automatisch gelöscht werden nur Mails, die die Frist erreicht haben; den ganzen Papierkorb leert nur der Nutzer per Button.
 - Protokoll speichert Absender und Betreff (für Nachvollziehbarkeit), keine Mailtexte; Nutzer kann es leeren.
 - CSV-Export schützt vor Formel-Injektion.
 
 ## 8. Technik
-C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–003), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung erst, wenn die Domain feststeht.
+C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–004), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung erst, wenn die Domain feststeht.
 
 ## 9. Offene Entscheidungen
 - Domain (Annahme 2: multinado.de bei netcup) – bis dahin Platzhalter, keine Update-Prüfung.
@@ -91,3 +99,9 @@ C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Re
 - 2026-12-17: Repo kleinzeichen/multinado wird weiterverwendet, kein lokales .git, Push über temporären Ordner.
 - 2026-12-17: gmail_cleanup.js ist fachliche Basis.
 - 2026-12-17: Programm-Icon aus „Multinado Basis Icon“ (16/32/48/256 px, Medien\).
+- 2026-12-18: Keine Windows-MessageBox, immer eigene Dialoge im App-Look, mittig über der App.
+- 2026-12-18: Hilfe als eigenes, verschiebbares Fenster; Hilfe für jedes Eingabefeld; Dialoge mit eigener Hilfe.
+- 2026-12-18: Papierkorb-Frist gilt je Mail; ganzen Papierkorb leeren nur per Button des Nutzers.
+- 2026-12-18: Protokoll abschaltbar mit Warnung; Anzeige letzter Lauf plus Nachladen.
+- 2026-12-18: Absturzberichte mit Abfragefenster nach dem Fehler.
+- 2026-12-18: Während der Beta kein Opus als Modell (auch nicht für Subagenten und Prüfungen), außer auf ausdrückliche Anforderung oder beim Verlassen der Beta.

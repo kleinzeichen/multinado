@@ -32,7 +32,18 @@ public sealed class InfoView : UserControl
         h.Inlines.Add(TextAnzeige.Link(Produkt.HerstellerWebseite.Replace("https://", ""), Produkt.HerstellerWebseite));
         h.Inlines.Add(new Run("   "));
         h.Inlines.Add(TextAnzeige.Link(Produkt.KontaktEmail, "mailto:" + Produkt.KontaktEmail));
-        p.Children.Add(UiHelfer.Karte(h));
+        h.VerticalAlignment = VerticalAlignment.Center;
+        var logo = new System.Windows.Controls.Image
+        {
+            Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/kleinzeichen-logo.png")),
+            Width = 220, Stretch = System.Windows.Media.Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0),
+            ToolTip = Produkt.Hersteller,
+        };
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(logo, System.Windows.Media.BitmapScalingMode.HighQuality);
+        var hersteller = new DockPanel();
+        DockPanel.SetDock(logo, Dock.Left);
+        hersteller.Children.Add(logo); hersteller.Children.Add(h);
+        p.Children.Add(UiHelfer.Karte(hersteller));
 
         p.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Versionsverlauf …", (_, _) => Versionsverlauf()),

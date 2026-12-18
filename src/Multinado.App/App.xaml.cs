@@ -20,6 +20,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         FensterDesignInstallieren();
+        Absturzdienst.Installieren(this);
         try
         {
             Bootstrap = BootstrapSettings.Laden();
@@ -37,10 +38,11 @@ public partial class App : Application
             splash.Topmost = true;
             splash.Starten();
             if (e.Args.Contains("--selbsttest")) Selbsttest.Starten();
+            else _ = Absturzdienst.OffeneSendenAsync();
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Start fehlgeschlagen:\n\n{ex.Message}", Produkt.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.Meldung.Zeigen(Produkt.Name, $"Multinado konnte nicht starten:\n\n{ex.Message}", Views.Meldung.Art.Fehler, "Beenden");
             Shutdown(1);
         }
     }
@@ -51,7 +53,7 @@ public partial class App : Application
         var iconUri = new Uri("pack://application:,,,/Assets/Multinado.ico");
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) =>
         {
-            if (s is not Window w || w is SplashFenster) return;
+            if (s is not Window w || w is SplashFenster || !w.Dispatcher.CheckAccess() || w.Dispatcher != Current.Dispatcher) return;
             if (w.ReadLocalValue(Window.BackgroundProperty) == DependencyProperty.UnsetValue && Current.TryFindResource("Seite") is Brush b) w.Background = b;
             if (w.ReadLocalValue(Control.ForegroundProperty) == DependencyProperty.UnsetValue && Current.TryFindResource("Text") is Brush t) w.Foreground = t;
             if (w.ReadLocalValue(Control.FontFamilyProperty) == DependencyProperty.UnsetValue) w.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");

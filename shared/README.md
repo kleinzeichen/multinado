@@ -1,11 +1,14 @@
 # Multinado – Übergabe an die Webseite
 
-Stand: 2026-12-17T17:45:00+01:00 · Veröffentlichte Version: 0.10.0
+Stand: 2026-12-18T01:22:14+01:00 · Veröffentlichte Version: 0.10.1
 
 Dieser Ordner wird automatisch erzeugt. Die Webseite liest nur von hier und ändert hier nichts.
 
 ## Änderungen in diesem Stand
+- datenschutz.md
 - release.json
+- server-dateien.json
+- versionsverlauf.json
 
 ## Noch offen (Platzhalter, noch nicht verwenden)
 - adressen.basisUrl: Domain noch nicht festgelegt (Hosting netcup)

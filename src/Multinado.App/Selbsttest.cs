@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -29,7 +30,18 @@ internal static class Selbsttest
             }
             foreach (var b in MainWindow.Bereiche)
                 Pruefe("Seite " + b, () => { Schliesser(); new Window { Content = MainWindow.Seite(b), Width = 900, Height = 600, Owner = App.Hauptfenster }.ShowDialog(); });
-            Pruefe("Hilfe", () => { Schliesser(); Views.HilfeView.Zeigen("Regeln"); });
+            Pruefe("Hilfefenster", () =>
+            {
+                foreach (var thema in HilfeTexte.Themen) Views.HilfeFenster.Zeigen(thema);
+                if (!Views.HilfeFenster.Offen) throw new InvalidOperationException("Hilfefenster nicht offen");
+                Views.HilfeFenster.Schliessen();
+            });
+            Pruefe("Meldung", () => { Schliesser(); Views.Meldung.Zeigen("Test", "Selbsttest", Views.Meldung.Art.Warnung, "Häkchen", new TextBlock { Text = "Zusatz" }, 1, "OK", "Abbrechen"); });
+            Pruefe("Absturz-Anonymisierung", () =>
+            {
+                var a = Absturzdienst.Anonymisieren("max@beispiel.de bei C:\\Users\\Max Mustermann\\Mein Ordner\\x.cs:Zeile 12\n   in " + AppContext.BaseDirectory + "a b.dll");
+                if (a.Contains("max@") || a.Contains("Users") || a.Contains("Mustermann") || a.Contains("Ordner") || a.Contains(Environment.UserName)) throw new InvalidOperationException(a);
+            });
             Pruefe("Impressum", () => { Schliesser(); Views.TextAnzeige.Fenster("Impressum", Produkt.Ressource("impressum.md")); });
             Pruefe("Datenschutz", () => { Schliesser(); Views.TextAnzeige.Fenster("Datenschutz", Produkt.Ressource("datenschutz.md")); });
             Pruefe("Versionsverlauf", () => { Schliesser(); Views.InfoView.Versionsverlauf(); });

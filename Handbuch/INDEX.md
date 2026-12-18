@@ -11,6 +11,12 @@
 | ../uebergabe/START_NEUER_CHAT.md | Einstieg für einen neuen Chat |
 
 ## Build-Berichte
+### 0.10.1 (2026-12-18)
+- Umsetzung der Rückmeldungen zu 0.10.0 (siehe Versionsverlauf.md, FACHSPEZIFIKATION Abschnitt 10).
+- Migration 004 (Tabelle lauf, protokoll.lauf_id, KI-Schlüssel/Modell/Ollama-Adresse, protokoll.aktiv, fehlerbericht.modus statt fehlerbericht.aktiv, neue Hilfetexte).
+- Tests: 21 grün (neu: Protokoll-Läufe und Nachladen, Regeln alle an/aus). Selbsttest inkl. Hilfefenster, Meldung, Anonymisierung ok.
+- QS: pruefroutine mit Sonnet (Beta, kein Opus). Runde 1: 3 wichtige Mängel (Absturzdienst ohne Schutz gegen Folgefehler, Pfad-Anonymisierung bei Leerzeichen, Fehler im Hilfethread) und 7 Hinweise, alle behoben bzw. in OFFENE_PUNKTE 18 vermerkt. Runde 2: OK.
+
 ### 0.10.0 (2026-12-17)
 - Grundgerüst: Solution `src\Multinado.slnx`, 7 Projekte, Version zentral in `src\Directory.Build.props`.
 - DB: Migrationen 001 Schema, 002 Einstellungen, 003 Filtervorlagen.

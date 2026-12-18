@@ -31,6 +31,7 @@ public partial class MainWindow : Window
             try { App.Bootstrap.Speichern(); } catch { }
         };
         Loaded += async (_, _) => await UpdatePruefenAsync();
+        Closed += (_, _) => HilfeFenster.Schliessen();
     }
 
     public void Anzeigen(string bereich) => Navigation.SelectedItem = bereich;
@@ -50,7 +51,11 @@ public partial class MainWindow : Window
     void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         Inhalt.Content = Seite(Navigation.SelectedItem as string ?? "Übersicht");
 
-    void HilfeButton_Click(object sender, RoutedEventArgs e) => HilfeView.Zeigen(Navigation.SelectedItem as string ?? "Übersicht");
+    void HilfeButton_Click(object sender, RoutedEventArgs e)
+    {
+        var seite = Navigation.SelectedItem as string ?? "Übersicht";
+        HilfeFenster.Zeigen(HilfeTexte.Themen.Contains(seite) ? seite : "Übersicht");
+    }
 
     void VersionText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => InfoView.Versionsverlauf();
 
@@ -68,7 +73,7 @@ public partial class MainWindow : Window
             var neu = _updateInfo.TargetFullRelease.Version;
             UpdateText.Text = $"Update {neu} verfügbar";
             UpdateButton.Visibility = Visibility.Visible;
-            if (UiHelfer.Frage($"Es gibt eine neue Version von {Produkt.Name}: {neu}.\n\nJetzt installieren? Das Programm startet danach neu.\n\nJa = Update installieren\nNein = mit der bisherigen Version weitermachen"))
+            if (UiHelfer.Frage($"Es gibt eine neue Version von {Produkt.Name}: {neu}.\n\nJetzt installieren? Das Programm startet danach neu.", "Update installieren", "Später"))
                 UpdateButton_Click(UpdateButton, new RoutedEventArgs());
         }
         catch (Exception ex)

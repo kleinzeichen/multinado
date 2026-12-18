@@ -1,24 +1,24 @@
 {
     "produkt":  "Multinado",
-    "version":  "0.10.0",
-    "quelltextVersion":  "0.10.0",
+    "version":  "0.10.1",
+    "quelltextVersion":  "0.10.1",
     "versionHinweis":  null,
     "setup":  {
                   "name":  "Multinado-win-Setup.exe",
-                  "bytes":  80821505,
+                  "bytes":  80846211,
                   "mb":  77.1,
-                  "sha256":  "9ab2930e3e3b280e194446ac30e8f07a3af4d9dafe195cab8932e51f6a8d2adc",
-                  "zeitstempel":  "2026-12-17T17:44:59+01:00",
+                  "sha256":  "75f17baffbf658f48949b39efd65f0cba4e81439c0622b1290eec59fedece7fb",
+                  "zeitstempel":  "2026-12-18T01:22:13+01:00",
                   "downloadUrl":  "https://OFFEN-domain.invalid/releases/Multinado-win-Setup.exe"
               },
     "update":  {
-                   "name":  "Multinado-0.10.0-full.nupkg",
-                   "bytes":  73197313,
+                   "name":  "Multinado-0.10.1-full.nupkg",
+                   "bytes":  73222019,
                    "mb":  69.8,
-                   "sha256":  "acc9eef86467a20086f18b299f5347b6bd01c8efb641bfc973430e9b2beccbfc",
-                   "url":  "https://OFFEN-domain.invalid/releases/Multinado-0.10.0-full.nupkg"
+                   "sha256":  "59a7c0fc1a2a3c1fe97360e332eade375a285e0232be9f7c6ba5d3d6d39cc45f",
+                   "url":  "https://OFFEN-domain.invalid/releases/Multinado-0.10.1-full.nupkg"
                },
     "updateUrl":  "https://OFFEN-domain.invalid/releases/release.json",
     "downloadSeite":  "https://OFFEN-domain.invalid/download",
-    "erzeugt":  "2026-12-17T17:45:00+01:00"
+    "erzeugt":  "2026-12-18T01:22:14+01:00"
 }

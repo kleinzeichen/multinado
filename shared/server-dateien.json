@@ -47,7 +47,7 @@
                                "besitzer":  "programm"
                            },
                            {
-                               "pfad":  "releases/Multinado-0.10.0-full.nupkg",
+                               "pfad":  "releases/Multinado-0.10.1-full.nupkg",
                                "typ":  "datei",
                                "besitzer":  "programm"
                            },
@@ -77,5 +77,5 @@
                                "besitzer":  "programm"
                            }
                        ],
-    "erzeugt":  "2026-12-17T17:45:00+01:00"
+    "erzeugt":  "2026-12-18T01:22:14+01:00"
 }

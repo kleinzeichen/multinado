@@ -22,6 +22,7 @@
     <Resource Include="Assets\Multinado.ico" />
     <Resource Include="Assets\icon-256.png" />
     <Resource Include="Assets\icon-48.png" />
+    <Resource Include="Assets\kleinzeichen-logo.png" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Versionsverlauf.md" LogicalName="Versionsverlauf.md" />

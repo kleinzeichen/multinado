@@ -21,8 +21,8 @@ Wenn Sie selbst ein Konto bei einem KI-Anbieter (z. B. Anthropic, OpenAI, Google
 ### 2.4 Update-Prüfung
 Multinado fragt regelmäßig beim Server des Herstellers ab, ob eine neue Version vorliegt. Dabei werden technisch bedingt Ihre IP-Adresse, Uhrzeit und die installierte Versionsnummer übertragen. Diese Daten werden nur zur Auslieferung der Update-Information verwendet (Art. 6 Abs. 1 lit. f DSGVO).
 
-### 2.5 Fehlerberichte
-Fehlerberichte sind standardmäßig ausgeschaltet. Nur wenn Sie sie einschalten, sendet Multinado bei einem Programmfehler einen anonymen Bericht (Fehlerbeschreibung, Programm- und Windows-Version, keine E-Mail-Inhalte) an den Server des Herstellers (Art. 6 Abs. 1 lit. a DSGVO).
+### 2.5 Absturzberichte
+Bei einem unerwarteten Programmfehler legt Multinado einen Bericht nur auf Ihrem PC ab. Gesendet wird er nur, wenn Sie im daraufhin erscheinenden Fenster zustimmen oder in den Einstellungen „Immer ohne Nachfrage senden“ gewählt haben. Der Bericht enthält die Fehlerbeschreibung, die Programm-, Windows- und .NET-Version und den Zeitpunkt; E-Mail-Adressen, Dateipfade sowie Benutzer- und Rechnername werden vorher entfernt, soweit erkennbar; Passwörter und E-Mail-Texte werden nicht aufgenommen. Da Fehlermeldungen in seltenen Fällen einzelne Angaben wie einen Servernamen enthalten können, wird Ihnen der Bericht vor dem Senden angezeigt. Empfänger ist ausschließlich der Server des Herstellers (Art. 6 Abs. 1 lit. a DSGVO). Sie können die Einwilligung in den Einstellungen jederzeit mit „Nie senden“ widerrufen.
 
 ### 2.6 Testzeitraum
 Der Testzeitraum wird auf Ihrem PC verwaltet. Ein Abgleich mit dem Server des Herstellers erfolgt nur mit Ihrer Zustimmung.

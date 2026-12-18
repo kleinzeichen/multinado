@@ -62,20 +62,21 @@ public sealed class PostfaecherView : UserControl
         };
 
         var g = UiHelfer.Formular();
-        UiHelfer.Zeile(g, "Name", name, "Frei wählbare Bezeichnung, z. B. „Privat“ oder „Büro“. Erscheint in Listen und im Protokoll.");
-        UiHelfer.Zeile(g, "E-Mail-Adresse", adresse, "Die Adresse des Postfachs. Bei bekannten Anbietern trägt Multinado den Server danach selbst ein.");
-        UiHelfer.Zeile(g, "IMAP-Server", server, "Steht in der Hilfe deines Mail-Anbieters, z. B. imap.gmx.net oder imap.gmail.com.");
-        UiHelfer.Zeile(g, "Port", port, "Fast immer 993 für verschlüsselte Verbindungen.");
-        UiHelfer.Zeile(g, "", ssl, "Multinado verbindet sich immer verschlüsselt. Ohne Verschlüsselung könnten Passwort und Mails mitgelesen werden. Port 993 nutzt SSL/TLS, Port 143 STARTTLS.");
-        UiHelfer.Zeile(g, "Benutzername", benutzer, "Meist die vollständige E-Mail-Adresse.");
-        UiHelfer.Zeile(g, "Passwort", passwort, k.PasswortGeschuetzt is null
-            ? "Bei vielen Anbietern (Gmail, GMX, Web.de, Yahoo) ist ein eigenes App-Passwort nötig. Es wird verschlüsselt nur auf diesem PC gespeichert."
-            : "Leer lassen, um das gespeicherte Passwort zu behalten.");
-        UiHelfer.Zeile(g, "", aktiv, "Ausgeschaltete Postfächer werden beim Probelauf übersprungen.");
-        UiHelfer.Zeile(g, "", vorschau, "In dieser Beta-Version arbeitet Multinado immer nur in der Vorschau. Das Verschieben und Löschen auf dem Server folgt in einer späteren Version.");
+        const string T = "Postfach bearbeiten";
+        UiHelfer.Zeile(g, T, "Name", name);
+        UiHelfer.Zeile(g, T, "E-Mail-Adresse", adresse);
+        UiHelfer.Zeile(g, T, "IMAP-Server", server);
+        UiHelfer.Zeile(g, T, "Port", port);
+        UiHelfer.Zeile(g, T, "Verschlüsselung", ssl);
+        UiHelfer.Zeile(g, T, "Benutzername", benutzer);
+        UiHelfer.Zeile(g, T, "Passwort", passwort);
+        UiHelfer.Zeile(g, T, "Postfach sichten", aktiv, "");
+        UiHelfer.Zeile(g, T, "Nur Vorschau", vorschau, "");
+
 
         var p = new StackPanel();
         p.Children.Add(g);
+        p.Children.Add(UiHelfer.Erklaerung(T, ("Name", name), ("E-Mail-Adresse", adresse), ("IMAP-Server", server), ("Port", port), ("Benutzername", benutzer), ("Passwort", passwort), ("Postfach sichten", aktiv)));
         Window? fenster = null;
         Konto Zusammenbauen()
         {
@@ -110,7 +111,7 @@ public sealed class PostfaecherView : UserControl
         });
         p.Children.Add(UiHelfer.Leiste(speichern, testen, UiHelfer.Knopf("Abbrechen", (_, _) => fenster!.DialogResult = false, true)));
         p.Children.Add(ergebnis);
-        fenster = UiHelfer.Dialog(k.Id == 0 ? "Neues Postfach" : "Postfach bearbeiten", UiHelfer.Rollbar(p), 640, 640);
+        fenster = UiHelfer.Dialog(k.Id == 0 ? "Neues Postfach" : "Postfach bearbeiten", UiHelfer.Rollbar(p), 640, 640, hilfeThema: T);
         if (fenster.ShowDialog() == true) Laden();
     }
 }

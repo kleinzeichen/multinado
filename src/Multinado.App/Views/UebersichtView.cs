@@ -69,6 +69,8 @@ public sealed class UebersichtView : UserControl
         var frist = App.Einstellungen.Ganzzahl("fristen.newsletter_tage");
         var anzahl = Math.Clamp(App.Einstellungen.Ganzzahl("abruf.anzahl_mails"), 1, 2000);
         var jetzt = DateTimeOffset.Now;
+        var protokollieren = App.Einstellungen.Wahrheit("protokoll.aktiv");
+        long? lauf = protokollieren ? App.Protokoll.NeuerLauf() : null;
         foreach (var k in App.Konten.Alle().Where(k => k.Aktiv))
         {
             var pw = Passwortschutz.Lesen(k.PasswortGeschuetzt);
@@ -79,7 +81,7 @@ public sealed class UebersichtView : UserControl
                 foreach (var m in mails.OrderByDescending(x => x.Kopf.Datum))
                 {
                     var e = Regelwerk.Entscheiden(m.Kopf, regeln, jetzt, frist);
-                    App.Protokoll.Schreiben(k.Id, m.Kopf, e, vorschau: true);
+                    if (protokollieren) App.Protokoll.Schreiben(lauf, k.Id, m.Kopf, e, vorschau: true);
                     var ergebnis = e.Aktion == Aktion.Abwarten && e.FaelligAm is { } f ? $"Papierkorb ab {f:dd.MM.yyyy}" : Klartext.Aktionen[e.Aktion];
                     zeilen.Add(new VorschauZeile(k.Name, m.Kopf.Datum.LocalDateTime.ToString("dd.MM.yyyy HH:mm"), m.Kopf.Absender, m.Kopf.Betreff,
                         e.Einordnung.Kategorie == Kategorie.Normal ? "Normal" : Klartext.Kategorien[e.Einordnung.Kategorie].Split(" – ")[0], ergebnis, e.Einordnung.Regel?.Name ?? ""));
