@@ -11,6 +11,9 @@
 | ../uebergabe/START_NEUER_CHAT.md | Einstieg für einen neuen Chat |
 
 ## Build-Berichte
+### 0.10.2 (2026-12-21)
+Testpunkte vom 2026-12-18: Abruf exakt mit Nachladen, Mail-Ansicht, Korrektur per Rechtsklick, Postfächer-Kontextmenü, Regeln mit UND-Bedingungen und „erste passende Regel“, Updates in der Fußleiste. Migrationen 005/006. 28 Tests, QS + Abschlussprüfung (Sonnet) bestanden. Push e3f0df3 (Übergabe-Nachtrag folgt im nächsten Push).
+
 ### 0.10.1 (2026-12-18)
 - Umsetzung der Rückmeldungen zu 0.10.0 (siehe Versionsverlauf.md, FACHSPEZIFIKATION Abschnitt 10).
 - Migration 004 (Tabelle lauf, protokoll.lauf_id, KI-Schlüssel/Modell/Ollama-Adresse, protokoll.aktiv, fehlerbericht.modus statt fehlerbericht.aktiv, neue Hilfetexte).
