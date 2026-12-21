@@ -2,11 +2,10 @@
   "_hinweis": "Einzige Quelle fuer Adressen, Produkt- und Designdaten. Programm und Webseiten-Uebergabe lesen nur von hier.",
   "version": "0.1.0",
   "offen": [
-    "adressen.basisUrl: Domain noch nicht festgelegt (Hosting netcup)",
     "produkt.lizenzmodell.preis: Preismodell offen"
   ],
   "adressen": {
-    "basisUrl": "https://OFFEN-domain.invalid",
+    "basisUrl": "https://multinado.email",
     "kontaktEmail": "kontakt@kleinzeichen.de",
     "herstellerWebseite": "https://kleinzeichen.de",
     "pfade": {

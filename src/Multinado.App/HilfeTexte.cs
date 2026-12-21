@@ -17,7 +17,12 @@ public static class HilfeTexte
 Multinado räumt deine E-Mail-Postfächer auf. Es sortiert Unerwünschtes aus, lässt Newsletter nach einer Frist verschwinden und zeigt dir das Wichtige zuerst.
 
 ## Probelauf
-Der Button **Probelauf starten** liest die neuesten Mails aus allen eingeschalteten Postfächern und zeigt in der Tabelle, was Multinado mit jeder Mail tun würde.
+Der Button **Probelauf starten** liest die neuesten Mails aus allen eingeschalteten Postfächern und zeigt in der Tabelle, was Multinado mit jeder Mail tun würde. Wie viele Mails je Postfach gelesen werden, stellst du in den Einstellungen unter **Abruf** ein; Posteingang und Spam-Ordner zählen dabei zusammen. Mit **Weitere Mails laden** holst du die nächsten älteren Mails dazu, so oft du willst. Die Liste bleibt erhalten, bis du einen neuen Probelauf startest.
+
+## Mail ansehen und Einordnung korrigieren
+- **Doppelklick** auf eine Zeile zeigt die ganze Mail als reinen Text, ohne Bilder und ohne Links, die etwas nachladen. Mit **Bilder anzeigen …** kannst du Bilder einblenden, nur für diese Mail, immer für diesen Absender oder immer für seine Domain. Vorher erklärt ein Hinweis, warum Bilder ein Risiko sind: Der Absender erfährt beim Laden meist, dass und wann du die Mail geöffnet hast.
+- **Rechtsklick** auf eine Zeile öffnet ein Menü. Dort legst du mit einem Klick fest, wie Mails dieses Absenders oder dieser Absender-Domain künftig eingeordnet werden. Multinado legt dafür eine Regel oben in der Liste an, direkt hinter den Schutzregeln am Anfang der Liste. Sie gilt damit vor allen übrigen Regeln. So lernt Multinado aus deinen Korrekturen.
+- Manche Fälle sind mit Regeln schwer zu trennen, z. B. ein Rundschreiben einer Kanzlei gegenüber einer persönlichen Nachricht derselben Kanzlei. Hier kann später eine **KI** als Entscheidungshilfe den Inhalt beurteilen (Einstellungen, Bereich KI).
 - **wird vorgelegt**: Die Mail ist wichtig, z. B. eine Rechnung oder Post vom Anwalt.
 - **in den Papierkorb**: Die Mail ist unerwünscht oder ein Newsletter, dessen Frist abgelaufen ist.
 - **Papierkorb ab …**: Ein Newsletter, der bis zu diesem Tag sichtbar bleibt.
@@ -50,15 +55,18 @@ In diesem Fenster legst du ein Postfach an oder änderst es. Fahre mit der Maus 
 # Regeln
 Eine Regel sagt: **Wenn** ein Teil der Mail zu einem Suchbegriff passt, **dann** wird sie so eingeordnet.
 
+## Reihenfolge
+Die Liste wird von **oben nach unten** geprüft. Die **erste** passende Regel entscheidet, alle weiteren werden für diese Mail nicht mehr angesehen. Den Platz bestimmt die Zahl in der Spalte **Reihenfolge**: kleinere Zahlen stehen weiter oben. Änderst du die Zahl, rückt die Regel an ihren neuen Platz. Deshalb stehen die Regeln für „behalten“ und wichtige Mails oben, Newsletter und Unerwünschtes weiter unten.
+
+## Mehrere Bedingungen
+Eine Regel kann mehrere Bedingungen haben. Dann müssen **alle** passen, z. B. „Absender-Domain endet mit kanzlei.de“ **und** „Mail hat einen Abmeldelink“. Innerhalb einer Bedingung genügt einer der Suchbegriffe.
+
 ## Die Einordnungen
 - **Wichtig**: Die Mail wird dir vorgelegt und bleibt im Posteingang.
-- **Geschützt**: Die Mail wird nie angefasst, egal welche andere Regel passt.
+- **Geschützt**: Die Mail wird nie angefasst.
 - **Newsletter**: Die Mail bleibt einige Tage sichtbar und kommt dann in den Multinado-Papierkorb.
 - **Unerwünscht**: Die Mail kommt sofort in den Multinado-Papierkorb.
 - **Spam-Verdacht**: Nur markieren, nie löschen.
-
-## Wenn mehrere Regeln passen
-Dann gewinnt die stärkere Einordnung in dieser Reihenfolge: Geschützt, Wichtig, Spam-Verdacht, Unerwünscht, Newsletter. Eine Rechnung mit Abmeldelink ist also wichtig und kein Newsletter.
 
 ## Ein- und ausschalten
 Der Haken in der Spalte **Aktiv** schaltet eine Regel direkt in der Liste ein oder aus. Der Button rechts schaltet alle Regeln auf einmal ein oder aus; seine Beschriftung zeigt, was er gerade tun würde.
@@ -73,8 +81,11 @@ Multinado bringt fertige Regeln für Rechnungen, Anwälte, Behörden, Verträge 
 # Regel bearbeiten
 In diesem Fenster legst du fest, wann eine Regel greift und was dann passiert. Fahre mit der Maus über ein Feld, um die Erklärung zu sehen; alle Erklärungen stehen auch unten.
 
+## Bedingungen
+Jede Bedingung hat einen eigenen Tab. Mit **Bedingung hinzufügen** kommt ein weiterer Tab dazu. Die Regel greift nur, wenn **alle** Bedingungen passen.
+
 ## Beispiel
-Alle Mails von deiner Bank sollen wichtig sein: **Prüfen** = Absender-Domain, **Vergleich** = endet mit, **Suchbegriffe** = meinebank.de, **Einordnung** = Wichtig.
+Rundschreiben einer Kanzlei sollen nach 7 Tagen weg, persönliche Post der Kanzlei bleibt wichtig: Bedingung 1 **Absender-Domain** endet mit kanzlei.de, Bedingung 2 **Mail hat einen Abmeldelink**, Einordnung **Newsletter**, Frist 7, Reihenfolge kleiner als die der Regel „Anwalt, Gericht, Behörden“.
 """,
         ["Protokoll"] = """
 # Protokoll
@@ -105,7 +116,10 @@ Setzt du den Haken **Entscheidung merken**, fragt Multinado nicht mehr und hande
 """,
         ["Info"] = """
 # Info
-Hier findest du die Version, den Hersteller, das Impressum und die Datenschutzhinweise. Ein Klick auf die Versionsnummer unten links zeigt, was sich in jeder Version geändert hat.
+Hier findest du die Version, den Hersteller, das Impressum und die Datenschutzhinweise. **Versionsverlauf …** zeigt, was sich in jeder Version geändert hat. **Nach Updates suchen** prüft sofort, ob es eine neuere Version gibt.
+
+## Updates
+Multinado prüft beim Start selbst, ob eine neue Version bereitliegt. Dann erscheint unten rechts ein Hinweis. Multinado fragt, ob die neue Version installiert werden soll. Sagst du „Später“, startet der Button **Update installieren** unten rechts die Installation jederzeit. Der Fortschritt wird unten in der Fußleiste angezeigt. Danach startet Multinado neu.
 """,
     };
 
@@ -127,12 +141,13 @@ Hier findest du die Version, den Hersteller, das Impressum und die Datenschutzhi
         ["Regel bearbeiten"] =
         [
             ("Name", "Kurze Beschreibung, damit du die Regel in der Liste und im Protokoll wiedererkennst."),
+            ("Bedingungen", "Eine Regel kann mehrere Bedingungen haben, jede in einem eigenen Tab. Die Regel greift nur, wenn alle Bedingungen passen (UND). Mehrere Suchbegriffe innerhalb einer Bedingung genügen dagegen einzeln (ODER)."),
             ("Prüfen", "Welcher Teil der Mail angesehen wird: Absender (ganze Adresse), Absender-Domain (der Teil hinter dem @, z. B. bank.de), Betreff, Text der Mail (die ersten 500 Zeichen), Kennzeichen (Label, siehe Hilfe „Regeln“), ob die Mail einen Abmeldelink hat oder ob sie im Spam-Ordner liegt."),
             ("Vergleich", "Wie der Suchbegriff passen muss: „enthält“ findet ihn irgendwo, „ist genau“ verlangt völlige Gleichheit, „beginnt mit“ und „endet mit“ prüfen Anfang und Ende. Bei Domains trifft „endet mit bank.de“ auch post.bank.de, aber nicht meinebank.de. Groß- und Kleinschreibung spielt keine Rolle."),
             ("Suchbegriffe", "Ein Begriff pro Zeile. Die Regel greift, sobald einer davon passt. Beim Abmeldelink sind keine Begriffe nötig; beim Spam-Ordner sind es die Domains bekannter Absender."),
             ("Einordnung", "Was mit passenden Mails geschehen soll: Wichtig (vorlegen), Geschützt (nie anfassen), Newsletter (nach Frist in den Papierkorb), Unerwünscht (sofort in den Papierkorb), Spam-Verdacht (nur markieren)."),
             ("Eigene Frist (Tage)", "Nur bei Newslettern: so viele Tage nach dem Eingang bleibt die Mail sichtbar. Leer lassen, dann gilt die Frist aus den Einstellungen."),
-            ("Reihenfolge", "Kleinere Zahlen werden zuerst geprüft. Spielt nur eine Rolle, wenn mehrere Regeln mit derselben Einordnung passen; dann steht die erste im Protokoll."),
+            ("Reihenfolge", "Platz der Regel in der Liste. Die Liste wird von oben nach unten geprüft, die erste passende Regel entscheidet. Kleinere Zahlen stehen weiter oben. Neue Regeln stehen zunächst am Ende; soll eine Regel auch Newsletter oder Unerwünschtes übersteuern, gib ihr eine kleinere Zahl als diesen Regeln. Tipp: in Zehnerschritten nummerieren, dann passt später eine Regel dazwischen."),
             ("Regel ist eingeschaltet", "Ausgeschaltete Regeln bleiben gespeichert, werden aber nicht angewendet."),
         ],
     };

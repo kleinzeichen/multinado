@@ -7,18 +7,21 @@ using Multinado.Domain;
 namespace Multinado.App.Views;
 
 /// <summary>Regel in Anzeigeform für die Tabelle.</summary>
-public sealed record RegelZeile(Regel Regel)
+public sealed record RegelZeile(Regel Regel, int StandardFrist)
 {
     public string Name => Regel.Name;
-    public string Bedingung => Regel.Feld is Feld.AbmeldeLink || (Regel.Feld is Feld.SpamOrdner && Regel.Werte.Count == 0)
-        ? Klartext.Felder[Regel.Feld]
-        : Regel.Feld is Feld.SpamOrdner
-            ? $"Im Spam-Ordner und Absender-Domain endet mit: {string.Join(", ", Regel.Werte)}"
-            : $"{Klartext.Felder[Regel.Feld]} {Klartext.Vergleiche[Regel.Vergleich]}: {string.Join(", ", Regel.Werte)}";
+    public string Bedingung => string.Join("  UND  ", Regel.Bedingungen.Select(Beschreiben));
     public string Einordnung => Klartext.Kategorien[Regel.Kategorie];
-    public string Frist => Regel.FristTage is { } t ? $"{t} Tage" : "";
+    public string Frist => Regel.Kategorie != Kategorie.Newsletter ? "" : Regel.FristTage is { } t ? $"{t} Tage" : $"{StandardFrist} Tage (Standard)";
     public bool Aktiv => Regel.Aktiv;
     public int Reihenfolge => Regel.Reihenfolge;
+
+    public static string Beschreiben(Bedingung b) =>
+        b.Feld is Feld.AbmeldeLink || (b.Feld is Feld.SpamOrdner && b.Werte.Count == 0)
+            ? Klartext.Felder[b.Feld]
+            : b.Feld is Feld.SpamOrdner
+                ? $"Im Spam-Ordner und Absender-Domain endet mit: {string.Join(", ", b.Werte)}"
+                : $"{Klartext.Felder[b.Feld]} {Klartext.Vergleiche[b.Vergleich]}: {string.Join(", ", b.Werte)}";
 }
 
 /// <summary>Filterregeln: anlegen, bearbeiten, löschen, ein- und ausschalten.</summary>
@@ -32,7 +35,7 @@ public sealed class RegelnView : UserControl
         var oben = new StackPanel();
         _alle.Click += (_, _) => AlleUmschalten();
         oben.Children.Add(UiHelfer.Titel("Regeln"));
-        oben.Children.Add(UiHelfer.Hinweis("Regeln legen fest, wie Multinado Mails einordnet. Passen mehrere Regeln, gilt: Geschützt vor Wichtig vor Spam-Verdacht vor Unerwünscht vor Newsletter. So landet eine Rechnung nie im Papierkorb, nur weil sie auch einen Abmeldelink hat."));
+        oben.Children.Add(UiHelfer.Hinweis("Regeln legen fest, wie Multinado Mails einordnet. Die Liste wird von oben nach unten geprüft: Die erste passende Regel entscheidet. Die Spalte „Reihenfolge“ bestimmt den Platz; kleinere Zahlen stehen weiter oben."));
         oben.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Neue Regel …", (_, _) => Bearbeiten(null)),
             UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Bearbeiten(z.Regel); }, true),
@@ -48,8 +51,9 @@ public sealed class RegelnView : UserControl
             if (s is CheckBox { DataContext: RegelZeile z } c) { App.Regeln.AktivSetzen(z.Regel.Id, c.IsChecked == true); Laden(); }
         }));
         _tabelle.Columns.Add(new DataGridTemplateColumn { Header = "Aktiv", CellTemplate = new DataTemplate { VisualTree = haken }, Width = new DataGridLength(60) });
-        foreach (var (kopf, feld, breite) in new[] { ("Name", "Name", 230.0), ("Wenn …", "Bedingung", 330.0), ("… dann", "Einordnung", 290.0), ("Frist", "Frist", 80.0) })
-            _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
+        _tabelle.Columns.Add(new DataGridTextColumn { Header = "Reihenfolge", Binding = new Binding("Reihenfolge"), Width = new DataGridLength(95), CanUserSort = false });
+        foreach (var (kopf, feld, breite) in new[] { ("Name", "Name", 220.0), ("Wenn …", "Bedingung", 330.0), ("… dann", "Einordnung", 260.0), ("Frist", "Frist", 120.0) })
+            _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60, CanUserSort = false });
         _tabelle.MouseDoubleClick += (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Bearbeiten(z.Regel); };
         var d = new DockPanel();
         DockPanel.SetDock(oben, Dock.Top);
@@ -58,10 +62,13 @@ public sealed class RegelnView : UserControl
         Laden();
     }
 
-    void Laden()
+    void Laden(long? markieren = null)
     {
         var regeln = App.Regeln.Alle();
-        _tabelle.ItemsSource = regeln.Select(r => new RegelZeile(r)).ToList();
+        var standard = App.Einstellungen.Ganzzahl("fristen.newsletter_tage");
+        var zeilen = regeln.Select(r => new RegelZeile(r, standard)).ToList();
+        _tabelle.ItemsSource = zeilen;
+        if (markieren is { } id && zeilen.FirstOrDefault(z => z.Regel.Id == id) is { } m) { _tabelle.SelectedItem = m; _tabelle.ScrollIntoView(m); }
         _alleAn = regeln.Count > 0 && regeln.All(r => r.Aktiv);
         _alle.Content = _alleAn ? "Alle ausschalten" : "Alle einschalten";
         _alle.IsEnabled = regeln.Count > 0;
@@ -86,40 +93,83 @@ public sealed class RegelnView : UserControl
     void Bearbeiten(Regel? r)
     {
         r ??= new Regel(0, "", Feld.Betreff, Vergleich.Enthaelt, [], Kategorie.Wichtig, null, (App.Regeln.Alle().Select(x => x.Reihenfolge).DefaultIfEmpty(0).Max() / 10 + 1) * 10);
+        const string T = "Regel bearbeiten";
         var name = new TextBox { Text = r.Name };
-        var feld = UiHelfer.Auswahl(Klartext.Felder.Values, Klartext.Felder[r.Feld]);
-        var vergleich = UiHelfer.Auswahl(Klartext.Vergleiche.Values, Klartext.Vergleiche[r.Vergleich]);
-        var werte = new TextBox { Text = string.Join("\n", r.Werte), AcceptsReturn = true, Height = 120, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var kategorie = UiHelfer.Auswahl(Klartext.Kategorien.Where(k => k.Key != Kategorie.Normal).Select(k => k.Value), Klartext.Kategorien[r.Kategorie]);
         var frist = new TextBox { Text = r.FristTage?.ToString() ?? "", Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
         var reihenfolge = new TextBox { Text = r.Reihenfolge.ToString(), Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
         var aktiv = new CheckBox { Content = "Regel ist eingeschaltet", IsChecked = r.Aktiv };
         var fehler = UiHelfer.Hinweis("");
 
-        void Sichtbarkeit()
+        // Bedingungen: je Bedingung ein Tab, alle müssen passen (UND)
+        var tabs = new TabControl { Margin = new Thickness(0, 4, 0, 8), MinHeight = 250 };
+        var bedingungen = new List<(ComboBox Feld, ComboBox Vergleich, TextBox Werte, Border Erklaerung)>();
+        void TitelSetzen()
         {
-            var f = Klartext.Zurueck(Klartext.Felder, feld.SelectedItem as string ?? "");
-            var ohne = f == Feld.AbmeldeLink;
-            werte.IsEnabled = !ohne;
-            vergleich.IsEnabled = !ohne && f != Feld.SpamOrdner;
-            if (f == Feld.SpamOrdner) vergleich.SelectedItem = Klartext.Vergleiche[Vergleich.EndetMit];
-            frist.IsEnabled = Klartext.Zurueck(Klartext.Kategorien, kategorie.SelectedItem as string ?? "") == Kategorie.Newsletter;
+            for (var i = 0; i < tabs.Items.Count; i++) ((TabItem)tabs.Items[i]).Header = $"Bedingung {i + 1}";
         }
-        feld.SelectionChanged += (_, _) => Sichtbarkeit();
-        kategorie.SelectionChanged += (_, _) => Sichtbarkeit();
-        Sichtbarkeit();
+        void Hinzufuegen(Bedingung b)
+        {
+            var feld = UiHelfer.Auswahl(Klartext.Felder.Values, Klartext.Felder[b.Feld]);
+            var vergleich = UiHelfer.Auswahl(Klartext.Vergleiche.Values, Klartext.Vergleiche[b.Vergleich]);
+            var werte = new TextBox { Text = string.Join("\n", b.Werte), AcceptsReturn = true, Height = 110, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            void Sichtbarkeit()
+            {
+                var f = Klartext.Zurueck(Klartext.Felder, feld.SelectedItem as string ?? "");
+                werte.IsEnabled = f != Feld.AbmeldeLink;
+                vergleich.IsEnabled = f is not (Feld.AbmeldeLink or Feld.SpamOrdner);
+                if (f == Feld.SpamOrdner) vergleich.SelectedItem = Klartext.Vergleiche[Vergleich.EndetMit];
+            }
+            feld.SelectionChanged += (_, _) => Sichtbarkeit();
+            Sichtbarkeit();
+            var g = UiHelfer.Formular();
+            UiHelfer.Zeile(g, T, "Prüfen", feld);
+            UiHelfer.Zeile(g, T, "Vergleich", vergleich);
+            UiHelfer.Zeile(g, T, "Suchbegriffe", werte);
+            var erkl = UiHelfer.Erklaerung(T, ("Prüfen", feld), ("Vergleich", vergleich), ("Suchbegriffe", werte));
+            var inhalt = new StackPanel { Margin = new Thickness(8) };
+            inhalt.Children.Add(g); inhalt.Children.Add(erkl);
+            var tab = new TabItem { Content = inhalt };
+            tabs.Items.Add(tab);
+            bedingungen.Add((feld, vergleich, werte, erkl));
+            TitelSetzen();
+            tabs.SelectedItem = tab;
+        }
+        foreach (var b in r.Bedingungen.DefaultIfEmpty(new Bedingung(Feld.Betreff, Vergleich.Enthaelt, []))) Hinzufuegen(b);
+        var entfernen = UiHelfer.Knopf("Bedingung entfernen", (_, _) =>
+        {
+            if (tabs.Items.Count <= 1 || tabs.SelectedIndex < 0) return;
+            var i = tabs.SelectedIndex;
+            tabs.Items.RemoveAt(i); bedingungen.RemoveAt(i);
+            TitelSetzen();
+            tabs.SelectedIndex = Math.Min(i, tabs.Items.Count - 1);
+        }, true);
+        entfernen.ToolTip = "Entfernt die gerade gewählte Bedingung. Eine Regel braucht mindestens eine Bedingung.";
+        var hinzu = UiHelfer.Knopf("Bedingung hinzufügen", (_, _) => Hinzufuegen(new Bedingung(Feld.Betreff, Vergleich.Enthaelt, [])), true);
+        hinzu.ToolTip = HilfeTexte.Feld(T, "Bedingungen");
 
-        var g = UiHelfer.Formular();
-        const string T = "Regel bearbeiten";
-        foreach (var (feldName, eingabe) in new (string, FrameworkElement)[] { ("Name", name), ("Prüfen", feld), ("Vergleich", vergleich), ("Suchbegriffe", werte), ("Einordnung", kategorie), ("Eigene Frist (Tage)", frist), ("Reihenfolge", reihenfolge) })
-            UiHelfer.Zeile(g, T, feldName, eingabe);
-        UiHelfer.Zeile(g, T, "Regel ist eingeschaltet", aktiv, "");
+        void FristSichtbarkeit() => frist.IsEnabled = Klartext.Zurueck(Klartext.Kategorien, kategorie.SelectedItem as string ?? "") == Kategorie.Newsletter;
+        kategorie.SelectionChanged += (_, _) => FristSichtbarkeit();
+        FristSichtbarkeit();
 
+        var oben = UiHelfer.Formular();
+        UiHelfer.Zeile(oben, T, "Name", name);
+        var unten = UiHelfer.Formular();
+        UiHelfer.Zeile(unten, T, "Einordnung", kategorie);
+        UiHelfer.Zeile(unten, T, "Eigene Frist (Tage)", frist);
+        UiHelfer.Zeile(unten, T, "Reihenfolge", reihenfolge);
+        UiHelfer.Zeile(unten, T, "Regel ist eingeschaltet", aktiv, "");
 
         var p = new StackPanel();
-        p.Children.Add(g);
-        p.Children.Add(UiHelfer.Erklaerung(T, ("Name", name), ("Prüfen", feld), ("Vergleich", vergleich), ("Suchbegriffe", werte), ("Einordnung", kategorie), ("Eigene Frist (Tage)", frist), ("Reihenfolge", reihenfolge), ("Regel ist eingeschaltet", aktiv)));
+        p.Children.Add(oben);
+        p.Children.Add(UiHelfer.Abschnitt("Wenn alle Bedingungen passen …"));
+        p.Children.Add(UiHelfer.Leiste(hinzu, entfernen));
+        p.Children.Add(tabs);
+        p.Children.Add(UiHelfer.Abschnitt("… dann"));
+        p.Children.Add(unten);
+        p.Children.Add(UiHelfer.Erklaerung(T, ("Name", name), ("Einordnung", kategorie), ("Eigene Frist (Tage)", frist), ("Reihenfolge", reihenfolge), ("Regel ist eingeschaltet", aktiv)));
         Window? fenster = null;
+        long gespeichert = 0;
         p.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Speichern", (_, _) =>
             {
@@ -129,18 +179,21 @@ public sealed class RegelnView : UserControl
                     if (frist.IsEnabled && frist.Text.Trim().Length > 0)
                         fristTage = int.TryParse(frist.Text.Trim(), out var t) && t >= 0 ? t : throw new ArgumentException("Die Frist muss eine ganze Zahl ab 0 sein.");
                     if (!int.TryParse(reihenfolge.Text.Trim(), out var reihe)) throw new ArgumentException("Die Reihenfolge muss eine ganze Zahl sein.");
-                    var f = Klartext.Zurueck(Klartext.Felder, feld.SelectedItem as string ?? "");
-                    var neu = new Regel(r.Id, name.Text, f, Klartext.Zurueck(Klartext.Vergleiche, vergleich.SelectedItem as string ?? ""),
-                        f == Feld.AbmeldeLink ? [] : Data.RegelnRepository.Werte(werte.Text),
-                        Klartext.Zurueck(Klartext.Kategorien, kategorie.SelectedItem as string ?? ""), fristTage, reihe, aktiv.IsChecked == true);
-                    App.Regeln.Speichern(neu);
+                    var liste = bedingungen.Select(b =>
+                    {
+                        var f = Klartext.Zurueck(Klartext.Felder, b.Feld.SelectedItem as string ?? "");
+                        return new Bedingung(f, Klartext.Zurueck(Klartext.Vergleiche, b.Vergleich.SelectedItem as string ?? ""),
+                            f == Feld.AbmeldeLink ? [] : Data.RegelnRepository.Werte(b.Werte.Text));
+                    }).ToList();
+                    var neu = new Regel(r.Id, name.Text, liste, Klartext.Zurueck(Klartext.Kategorien, kategorie.SelectedItem as string ?? ""), fristTage, reihe, aktiv.IsChecked == true);
+                    gespeichert = App.Regeln.Speichern(neu);
                     fenster!.DialogResult = true;
                 }
                 catch (ArgumentException ex) { fehler.Text = ex.Message; fehler.Foreground = UiHelfer.Pinsel("Fehler"); }
             }),
             UiHelfer.Knopf("Abbrechen", (_, _) => fenster!.DialogResult = false, true)));
         p.Children.Add(fehler);
-        fenster = UiHelfer.Dialog(r.Id == 0 ? "Neue Regel" : "Regel bearbeiten", UiHelfer.Rollbar(p), 700, 760, hilfeThema: T);
-        if (fenster.ShowDialog() == true) Laden();
+        fenster = UiHelfer.Dialog(r.Id == 0 ? "Neue Regel" : "Regel bearbeiten", UiHelfer.Rollbar(p), 720, 820, hilfeThema: T);
+        if (fenster.ShowDialog() == true) Laden(gespeichert);
     }
 }

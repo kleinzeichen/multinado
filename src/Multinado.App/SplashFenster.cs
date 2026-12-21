@@ -40,7 +40,7 @@ public sealed class SplashFenster : Window
 
     public void Starten()
     {
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2000) };
         t.Tick += (_, _) =>
         {
             t.Stop();

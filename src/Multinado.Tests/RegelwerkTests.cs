@@ -12,7 +12,7 @@ public class RegelwerkTests
     static readonly Regel[] Vorlagen =
     [
         R(Feld.Kennzeichen, Vergleich.Gleich, Kategorie.Geschuetzt, null, 10, "behalten"),
-        R(Feld.Betreff, Vergleich.Enthaelt, Kategorie.Wichtig, null, 20, "Rechnung", "Mahnung"),
+        R(Feld.Betreff, Vergleich.Enthaelt, Kategorie.Wichtig, null, 20, "Rechnung", "Mahnung", "Kanzlei"),
         R(Feld.SpamOrdner, Vergleich.EndetMit, Kategorie.SpamVerdacht, null, 50, "paypal.de"),
         R(Feld.AbmeldeLink, Vergleich.Enthaelt, Kategorie.Newsletter, null, 60),
         R(Feld.AbsenderDomain, Vergleich.EndetMit, Kategorie.Unerwuenscht, null, 80, "werbung.example"),
@@ -97,6 +97,39 @@ public class RegelwerkTests
     {
         var r = R(Feld.Betreff, Vergleich.Enthaelt, Kategorie.Unerwuenscht, null, 1, " ");
         Assert.False(Regelwerk.Passt(r, new MailKopf("a@b.de", "irgendwas", Jetzt)));
+    }
+
+    [Fact]
+    public void Zusammenfuehren_nimmt_je_Ordner_lueckenlos_von_oben()
+    {
+        Multinado.Mail.PostfachMail M(string o, uint uid, int tageAlt) => new(o, uid, new MailKopf("a@b.de", "x", Jetzt.AddDays(-tageAlt)));
+        // UID 5 im Posteingang trägt ein uraltes Datum (z. B. gefälscht): sie darf nicht übersprungen werden
+        var inbox = new List<Multinado.Mail.PostfachMail> { M("INBOX", 6, 1), M("INBOX", 5, 400), M("INBOX", 4, 3) };
+        var spam = new List<Multinado.Mail.PostfachMail> { M("Spam", 9, 2), M("Spam", 8, 4) };
+        var e = Multinado.Mail.ImapDienst.Zusammenfuehren([inbox, spam], 3);
+        Assert.Equal(3, e.Count);
+        // UID 5 steht vor 4: der Posteingang wird nur bis 6 übernommen, 5 und 4 folgen beim Nachladen
+        Assert.Equal([6u], e.Where(m => m.Ordner == "INBOX").Select(m => m.Uid));
+        Assert.Equal([9u, 8u], e.Where(m => m.Ordner == "Spam").Select(m => m.Uid).OrderDescending());
+        Assert.Equal(5, Multinado.Mail.ImapDienst.Zusammenfuehren([inbox, spam], 10).Count);
+    }
+
+    [Fact]
+    public void Alle_Bedingungen_muessen_passen()
+    {
+        var r = new Regel(1, "Kanzlei-Rundschreiben", [new Bedingung(Feld.AbsenderDomain, Vergleich.EndetMit, ["kanzlei.de"]), new Bedingung(Feld.AbmeldeLink, Vergleich.Enthaelt, [])], Kategorie.Newsletter);
+        Assert.True(Regelwerk.Passt(r, new MailKopf("info@kanzlei.de", "Mandantenbrief", Jetzt, HatAbmeldeLink: true)));
+        Assert.False(Regelwerk.Passt(r, new MailKopf("info@kanzlei.de", "Ihr Aktenzeichen", Jetzt)));
+        Assert.False(Regelwerk.Passt(r with { Bedingungen = [] }, new MailKopf("info@kanzlei.de", "x", Jetzt)));
+    }
+
+    [Fact]
+    public void Erste_passende_Regel_in_Reihenfolge_gewinnt()
+    {
+        var kanzleiNews = new Regel(9, "Kanzlei-Newsletter", Feld.Absender, Vergleich.Gleich, ["news@kanzlei.de"], Kategorie.Newsletter, null, 5);
+        var m = new MailKopf("news@kanzlei.de", "Kanzlei-Rundschreiben Dezember", Jetzt, HatAbmeldeLink: true);
+        Assert.Equal(Kategorie.Wichtig, Regelwerk.Einordnen(m, Vorlagen).Kategorie);
+        Assert.Equal(Kategorie.Newsletter, Regelwerk.Einordnen(m, [.. Vorlagen, kanzleiNews]).Kategorie);
     }
 
     [Fact]

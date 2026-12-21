@@ -2,15 +2,15 @@ namespace Multinado.Domain;
 
 /// <summary>
 /// Reine Regelauswertung ohne Server- oder Datenbankzugriff.
-/// Vorrang: Geschützt schlägt alles; sonst gewinnt die erste aktive Regel in Reihenfolge.
-/// Wichtig schlägt Newsletter und Unerwünscht, damit eine Rechnung nie im Papierkorb landet,
-/// nur weil sie zusätzlich einen Abmeldelink enthält.
+/// Vorrang (Entscheidung Olli 2026-12-18): die Liste wird von oben nach unten geprüft, die erste passende aktive
+/// Regel gewinnt (kleinste Reihenfolge zuerst). Die Vorlagen sind so sortiert, dass „behalten“ und wichtige Mails
+/// vor Newslettern und Unerwünschtem stehen. Innerhalb einer Regel müssen alle Bedingungen passen (UND).
 /// </summary>
 public static class Regelwerk
 {
-    static readonly Kategorie[] Vorrang = [Kategorie.Geschuetzt, Kategorie.Wichtig, Kategorie.SpamVerdacht, Kategorie.Unerwuenscht, Kategorie.Newsletter];
+    public static bool Passt(Regel r, MailKopf m) => r.Bedingungen.Count > 0 && r.Bedingungen.All(b => Passt(b, m));
 
-    public static bool Passt(Regel r, MailKopf m)
+    public static bool Passt(Bedingung r, MailKopf m)
     {
         if (r.Feld == Feld.AbmeldeLink) return m.HatAbmeldeLink;
         if (r.Feld == Feld.SpamOrdner && r.Werte.Count == 0) return m.ImSpamOrdner;
@@ -47,13 +47,8 @@ public static class Regelwerk
 
     public static Einordnung Einordnen(MailKopf m, IEnumerable<Regel> regeln)
     {
-        var treffer = regeln.Where(r => r.Aktiv && Passt(r, m)).OrderBy(r => r.Reihenfolge).ThenBy(r => r.Id).ToList();
-        foreach (var k in Vorrang)
-        {
-            var r = treffer.FirstOrDefault(t => t.Kategorie == k);
-            if (r is not null) return new Einordnung(k, r, r.FristTage);
-        }
-        return new Einordnung(Kategorie.Normal, null, null);
+        var r = regeln.Where(r => r.Aktiv).OrderBy(r => r.Reihenfolge).ThenBy(r => r.Id).FirstOrDefault(r => Passt(r, m));
+        return r is null ? new Einordnung(Kategorie.Normal, null, null) : new Einordnung(r.Kategorie, r, r.FristTage);
     }
 
     /// <summary>Entscheidet die Aktion. <paramref name="standardNewsletterFrist"/> gilt, wenn die Regel keine eigene Frist hat.</summary>

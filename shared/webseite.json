@@ -1,19 +1,19 @@
 {
     "adressen":  {
-                     "basisUrl":  "https://OFFEN-domain.invalid",
-                     "download":  "https://OFFEN-domain.invalid/download",
-                     "kontakt":  "https://OFFEN-domain.invalid/kontakt",
+                     "basisUrl":  "https://multinado.email",
+                     "download":  "https://multinado.email/download",
+                     "kontakt":  "https://multinado.email/kontakt",
                      "kontaktEmail":  "kontakt@kleinzeichen.de",
-                     "impressum":  "https://OFFEN-domain.invalid/impressum",
-                     "datenschutz":  "https://OFFEN-domain.invalid/datenschutz",
+                     "impressum":  "https://multinado.email/impressum",
+                     "datenschutz":  "https://multinado.email/datenschutz",
                      "herstellerWebseite":  "https://kleinzeichen.de",
-                     "laufzeitRelease":  "https://OFFEN-domain.invalid/releases/release.json",
-                     "laufzeitVersionsverlauf":  "https://OFFEN-domain.invalid/releases/versionsverlauf.json"
+                     "laufzeitRelease":  "https://multinado.email/releases/release.json",
+                     "laufzeitVersionsverlauf":  "https://multinado.email/releases/versionsverlauf.json"
                  },
     "navigation":  [
                        {
                            "titel":  "Start",
-                           "url":  "https://OFFEN-domain.invalid/"
+                           "url":  "https://multinado.email/"
                        },
                        {
                            "titel":  "Funktionen",
@@ -21,21 +21,21 @@
                        },
                        {
                            "titel":  "Download",
-                           "url":  "https://OFFEN-domain.invalid/download"
+                           "url":  "https://multinado.email/download"
                        },
                        {
                            "titel":  "Kontakt",
-                           "url":  "https://OFFEN-domain.invalid/kontakt"
+                           "url":  "https://multinado.email/kontakt"
                        }
                    ],
     "fussleiste":  [
                        {
                            "titel":  "Impressum",
-                           "url":  "https://OFFEN-domain.invalid/impressum"
+                           "url":  "https://multinado.email/impressum"
                        },
                        {
                            "titel":  "Datenschutz",
-                           "url":  "https://OFFEN-domain.invalid/datenschutz"
+                           "url":  "https://multinado.email/datenschutz"
                        }
                    ],
     "seitenwuensche":  [
@@ -77,5 +77,5 @@
                   },
     "stil":  "Dunkles Nachtblau, Neon-Leuchtkanten in Himmelblau und Limettengrün (wie das Programm-Icon).",
     "css":  "css/multinado.css",
-    "erzeugt":  "2026-12-18T01:22:14+01:00"
+    "erzeugt":  "2026-12-21T22:27:15+01:00"
 }

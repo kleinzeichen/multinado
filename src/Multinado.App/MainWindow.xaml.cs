@@ -31,10 +31,15 @@ public partial class MainWindow : Window
             try { App.Bootstrap.Speichern(); } catch { }
         };
         Loaded += async (_, _) => await UpdatePruefenAsync();
+        var updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(4) };
+        updateTimer.Tick += async (_, _) => await UpdatePruefenAsync();
+        updateTimer.Start();
         Closed += (_, _) => HilfeFenster.Schliessen();
     }
 
     public void Anzeigen(string bereich) => Navigation.SelectedItem = bereich;
+
+    public object? AktuelleSeite => Inhalt.Content;
 
     public static UIElement Seite(string name) => name switch
     {
@@ -59,43 +64,91 @@ public partial class MainWindow : Window
 
     void VersionText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => InfoView.Versionsverlauf();
 
-    async Task UpdatePruefenAsync()
+    /// <summary>
+    /// Prüft auf eine neue Version. Automatisch beim Start und alle 4 Stunden; <paramref name="manuell"/> (Button auf der Info-Seite)
+    /// meldet auch „aktuell“ und Fehler per Dialog. Gefundenes Update: Hinweis unten rechts und Rückfrage.
+    /// </summary>
+    public async Task UpdatePruefenAsync(bool manuell = false)
     {
         var url = App.Bootstrap.WirksameUpdateUrl;
-        if (url.Equals("aus", StringComparison.OrdinalIgnoreCase)) { UpdateText.Text = "Update-Prüfung ist ausgeschaltet."; return; }
-        if (!Produkt.DomainFestgelegt && string.IsNullOrWhiteSpace(App.Bootstrap.UpdateUrl)) return;
+        if (url.Equals("aus", StringComparison.OrdinalIgnoreCase))
+        {
+            UpdateText.Text = "Update-Prüfung ist ausgeschaltet.";
+            if (manuell) UiHelfer.Info("Die Update-Prüfung ist in der Datei bootstrap.json ausgeschaltet.");
+            return;
+        }
+        if (!Produkt.DomainFestgelegt && string.IsNullOrWhiteSpace(App.Bootstrap.UpdateUrl))
+        {
+            if (manuell) UiHelfer.Info("Für diese Version ist noch keine Update-Adresse hinterlegt.");
+            return;
+        }
+        if (_laedt)
+        {
+            if (manuell) UiHelfer.Info("Ein Update wird gerade geladen. Den Fortschritt siehst du unten rechts.");
+            return;
+        }
         try
         {
-            _updates = new UpdateManager(new SimpleWebSource(url));
-            if (!_updates.IsInstalled) return;
+            _updates ??= new UpdateManager(new SimpleWebSource(url));
+            if (!_updates.IsInstalled)
+            {
+                if (manuell) UiHelfer.Info("Diese Programmkopie wurde nicht über das Setup installiert (Entwicklerversion). Updates sind nur für die installierte Version möglich.");
+                return;
+            }
+            UpdateText.Text = "Suche nach Updates …";
             _updateInfo = await _updates.CheckForUpdatesAsync();
-            if (_updateInfo is null) { UpdateText.Text = "Programm ist aktuell."; return; }
+            if (_updateInfo is null)
+            {
+                UpdateText.Text = "Programm ist aktuell.";
+                if (manuell) UiHelfer.Info($"{Produkt.Name} {Produkt.Version} ist die neueste Version.");
+                return;
+            }
             var neu = _updateInfo.TargetFullRelease.Version;
-            UpdateText.Text = $"Update {neu} verfügbar";
+            UpdateText.Text = $"Neue Version {neu} verfügbar";
             UpdateButton.Visibility = Visibility.Visible;
-            if (UiHelfer.Frage($"Es gibt eine neue Version von {Produkt.Name}: {neu}.\n\nJetzt installieren? Das Programm startet danach neu.", "Update installieren", "Später"))
-                UpdateButton_Click(UpdateButton, new RoutedEventArgs());
+            if (_gefragt && !manuell) return;   // automatisch nur einmal je Programmstart fragen
+            _gefragt = true;
+            if (UiHelfer.Frage($"Es gibt eine neue Version von {Produkt.Name}: {neu}.\n\nJetzt installieren? Der Fortschritt erscheint unten rechts, danach startet das Programm neu.\n\nWas sich geändert hat, zeigt nach dem Neustart die Info-Seite unter „Versionsverlauf“.", "Jetzt installieren", "Später"))
+                await InstallierenAsync();
         }
         catch (Exception ex)
         {
-            UpdateText.Text = "Update-Prüfung nicht möglich: " + ex.Message;
+            UpdateText.Text = "Update-Prüfung nicht möglich";
+            UpdateText.ToolTip = ex.Message;
+            if (manuell) UiHelfer.Fehler("Die Update-Prüfung ist fehlgeschlagen. Bitte die Internetverbindung prüfen.\n\n" + ex.Message);
         }
     }
 
-    async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    bool _gefragt, _laedt;
+
+    async void UpdateButton_Click(object sender, RoutedEventArgs e) => await InstallierenAsync();
+
+    async Task InstallierenAsync()
     {
-        if (_updates is null || _updateInfo is null) return;
-        UpdateButton.IsEnabled = false;
-        UpdateText.Text = "Lade Update …";
+        if (_updates is null || _updateInfo is null || _laedt) return;
+        _laedt = true;
+        UpdateButton.Visibility = Visibility.Collapsed;
+        UpdateFortschritt.Value = 0;
+        UpdateFortschritt.Visibility = Visibility.Visible;
+        UpdateText.Text = "Update wird geladen …";
         try
         {
-            await _updates.DownloadUpdatesAsync(_updateInfo);
+            await _updates.DownloadUpdatesAsync(_updateInfo, p => Dispatcher.BeginInvoke(() =>
+            {
+                UpdateFortschritt.Value = p;
+                UpdateText.Text = $"Update wird geladen … {p} %";
+            }));
+            UpdateText.Text = "Update wird installiert, Multinado startet neu …";
             _updates.ApplyUpdatesAndRestart(_updateInfo);
         }
         catch (Exception ex)
         {
-            UpdateText.Text = "Update fehlgeschlagen: " + ex.Message;
-            UpdateButton.IsEnabled = true;
+            UpdateText.Text = "Update fehlgeschlagen";
+            UpdateText.ToolTip = ex.Message;
+            UpdateFortschritt.Visibility = Visibility.Collapsed;
+            UpdateButton.Visibility = Visibility.Visible;
+            UiHelfer.Fehler("Das Update konnte nicht installiert werden. Du kannst es später über den Button unten rechts erneut versuchen.\n\n" + ex.Message);
         }
+        finally { _laedt = false; }
     }
 }

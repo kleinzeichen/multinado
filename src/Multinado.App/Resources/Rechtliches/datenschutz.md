@@ -24,7 +24,10 @@ Multinado fragt regelmäßig beim Server des Herstellers ab, ob eine neue Versio
 ### 2.5 Absturzberichte
 Bei einem unerwarteten Programmfehler legt Multinado einen Bericht nur auf Ihrem PC ab. Gesendet wird er nur, wenn Sie im daraufhin erscheinenden Fenster zustimmen oder in den Einstellungen „Immer ohne Nachfrage senden“ gewählt haben. Der Bericht enthält die Fehlerbeschreibung, die Programm-, Windows- und .NET-Version und den Zeitpunkt; E-Mail-Adressen, Dateipfade sowie Benutzer- und Rechnername werden vorher entfernt, soweit erkennbar; Passwörter und E-Mail-Texte werden nicht aufgenommen. Da Fehlermeldungen in seltenen Fällen einzelne Angaben wie einen Servernamen enthalten können, wird Ihnen der Bericht vor dem Senden angezeigt. Empfänger ist ausschließlich der Server des Herstellers (Art. 6 Abs. 1 lit. a DSGVO). Sie können die Einwilligung in den Einstellungen jederzeit mit „Nie senden“ widerrufen.
 
-### 2.6 Testzeitraum
+### 2.6 Bilder in E-Mails
+Multinado zeigt E-Mails standardmäßig nur als Text an. Wenn Sie für eine E-Mail, einen Absender oder eine Absender-Domain ausdrücklich „Bilder anzeigen“ wählen, lädt Multinado die in der E-Mail verlinkten Bilder von den Servern, die der Absender angegeben hat. Diese Server erhalten dabei technisch bedingt Ihre IP-Adresse und den Zeitpunkt des Abrufs; der Absender kann so erkennen, dass die E-Mail geöffnet wurde. Der Hersteller erhält davon nichts. Ihre Freigaben werden nur lokal gespeichert und lassen sich in der Mail-Ansicht widerrufen.
+
+### 2.7 Testzeitraum
 Der Testzeitraum wird auf Ihrem PC verwaltet. Ein Abgleich mit dem Server des Herstellers erfolgt nur mit Ihrer Zustimmung.
 
 ## 3. Diese Webseite

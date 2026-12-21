@@ -76,10 +76,6 @@
                        "zweck":  "App-Icon mit eigenem dunklen Hintergrund; für dunkle Flächen und Kopfbereich"
                    },
                    {
-                       "datei":  "images/logo-transparent.png",
-                       "zweck":  "Bildmarke ohne Hintergrund; für helle und farbige Flächen"
-                   },
-                   {
                        "datei":  "images/marke.svg",
                        "zweck":  "Bildmarke als Vektor (SVG), frei skalierbar"
                    },
@@ -94,10 +90,6 @@
                    {
                        "datei":  "images/motiv-3.jpg",
                        "zweck":  "Stimmungsbild (Zweck noch offen)"
-                   },
-                   {
-                       "datei":  "images/motiv-breit.jpg",
-                       "zweck":  "Breites Titelbild / Hero (Zweck noch offen)"
                    },
                    {
                        "datei":  "images/marke-{16..1024}.png",
@@ -134,7 +126,15 @@
                    {
                        "datei":  "images/apple-touch-icon.png",
                        "zweck":  "apple-touch-icon 180 px"
+                   },
+                   {
+                       "datei":  "images/logo-transparent.png",
+                       "zweck":  "Von Hand abgelegt, Zweck noch offen"
+                   },
+                   {
+                       "datei":  "images/motiv-breit.jpg",
+                       "zweck":  "Von Hand abgelegt, Zweck noch offen"
                    }
                ],
-    "erzeugt":  "2026-12-18T01:22:14+01:00"
+    "erzeugt":  "2026-12-21T22:27:15+01:00"
 }

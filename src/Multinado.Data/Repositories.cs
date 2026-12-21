@@ -142,13 +142,21 @@ public sealed class RegelnRepository(Datenbank db)
     public List<Regel> Alle()
     {
         using var c = db.Oeffnen();
-        using var cmd = c.Befehl("SELECT id, name, feld, vergleich, werte, kategorie, frist_tage, reihenfolge, aktiv FROM regel ORDER BY reihenfolge, id");
-        using var r = cmd.ExecuteReader();
-        var l = new List<Regel>();
-        while (r.Read())
-            l.Add(new Regel(r.GetInt64(0), r.GetString(1), Enum.Parse<Feld>(r.GetString(2)), Enum.Parse<Vergleich>(r.GetString(3)),
-                Werte(r.GetString(4)), Enum.Parse<Kategorie>(r.GetString(5)), r.IsDBNull(6) ? null : r.GetInt32(6), r.GetInt32(7), r.GetInt64(8) == 1));
-        return l;
+        var bedingungen = new Dictionary<long, List<Bedingung>>();
+        using (var cmd = c.Befehl("SELECT regel_id, feld, vergleich, werte FROM regel_bedingung ORDER BY regel_id, position, id"))
+        using (var r = cmd.ExecuteReader())
+            while (r.Read())
+            {
+                if (!bedingungen.TryGetValue(r.GetInt64(0), out var l)) bedingungen[r.GetInt64(0)] = l = [];
+                l.Add(new Bedingung(Enum.Parse<Feld>(r.GetString(1)), Enum.Parse<Vergleich>(r.GetString(2)), Werte(r.GetString(3))));
+            }
+        var regeln = new List<Regel>();
+        using (var cmd = c.Befehl("SELECT id, name, kategorie, frist_tage, reihenfolge, aktiv FROM regel ORDER BY reihenfolge, id"))
+        using (var r = cmd.ExecuteReader())
+            while (r.Read())
+                regeln.Add(new Regel(r.GetInt64(0), r.GetString(1), bedingungen.GetValueOrDefault(r.GetInt64(0)) ?? [],
+                    Enum.Parse<Kategorie>(r.GetString(2)), r.IsDBNull(3) ? null : r.GetInt32(3), r.GetInt32(4), r.GetInt64(5) == 1));
+        return regeln;
     }
 
     public static IReadOnlyList<string> Werte(string text) =>
@@ -157,23 +165,60 @@ public sealed class RegelnRepository(Datenbank db)
     public long Speichern(Regel r)
     {
         if (string.IsNullOrWhiteSpace(r.Name)) throw new ArgumentException("Die Regel braucht einen Namen.");
-        var ohneWerte = r.Feld is Feld.AbmeldeLink or Feld.SpamOrdner;
-        if (!ohneWerte && r.Werte.Count == 0) throw new ArgumentException("Bitte mindestens einen Suchbegriff eingeben.");
+        if (r.Bedingungen.Count == 0) throw new ArgumentException("Die Regel braucht mindestens eine Bedingung.");
+        for (var i = 0; i < r.Bedingungen.Count; i++)
+            if (!r.Bedingungen[i].OhneWerte && r.Bedingungen[i].Werte.Count == 0)
+                throw new ArgumentException($"Bedingung {i + 1}: bitte mindestens einen Suchbegriff eingeben.");
         if (r.FristTage is < 0) throw new ArgumentException("Die Frist darf nicht negativ sein.");
         using var c = db.Oeffnen();
+        using var t = c.BeginTransaction();
         var p = new (string, object?)[]
         {
-            ("$n", r.Name.Trim()), ("$f", r.Feld.ToString()), ("$v", r.Vergleich.ToString()), ("$w", string.Join("\n", r.Werte)),
-            ("$k", r.Kategorie.ToString()), ("$t", r.FristTage), ("$r", r.Reihenfolge), ("$a", r.Aktiv ? 1 : 0), ("$id", r.Id),
+            ("$n", r.Name.Trim()), ("$k", r.Kategorie.ToString()), ("$t", r.FristTage), ("$r", r.Reihenfolge), ("$a", r.Aktiv ? 1 : 0), ("$id", r.Id),
         };
-        if (r.Id == 0)
+        long id = r.Id;
+        if (id == 0)
         {
-            using var cmd = c.Befehl("INSERT INTO regel (name, feld, vergleich, werte, kategorie, frist_tage, reihenfolge, aktiv) VALUES ($n,$f,$v,$w,$k,$t,$r,$a); SELECT last_insert_rowid();", p);
-            return Convert.ToInt64(cmd.ExecuteScalar());
+            using var cmd = c.Befehl("INSERT INTO regel (name, kategorie, frist_tage, reihenfolge, aktiv) VALUES ($n,$k,$t,$r,$a); SELECT last_insert_rowid();", p);
+            id = Convert.ToInt64(cmd.ExecuteScalar());
         }
-        using (var cmd = c.Befehl("UPDATE regel SET name=$n, feld=$f, vergleich=$v, werte=$w, kategorie=$k, frist_tage=$t, reihenfolge=$r, aktiv=$a WHERE id=$id", p))
+        else
+        {
+            using (var cmd = c.Befehl("UPDATE regel SET name=$n, kategorie=$k, frist_tage=$t, reihenfolge=$r, aktiv=$a WHERE id=$id", p))
+                cmd.ExecuteNonQuery();
+            using (var cmd = c.Befehl("DELETE FROM regel_bedingung WHERE regel_id = $id", ("$id", id)))
+                cmd.ExecuteNonQuery();
+        }
+        for (var i = 0; i < r.Bedingungen.Count; i++)
+        {
+            var b = r.Bedingungen[i];
+            using var cmd = c.Befehl("INSERT INTO regel_bedingung (regel_id, position, feld, vergleich, werte) VALUES ($id,$p,$f,$v,$w)",
+                ("$id", id), ("$p", i), ("$f", b.Feld.ToString()), ("$v", b.Vergleich.ToString()), ("$w", string.Join("\n", b.Werte)));
             cmd.ExecuteNonQuery();
-        return r.Id;
+        }
+        t.Commit();
+        return id;
+    }
+
+    /// <summary>
+    /// Setzt die Regel direkt hinter den Block der Schutzregeln am Listenanfang und nummeriert alle Regeln in Zehnerschritten neu.
+    /// Wird für Korrekturen aus dem Probelauf benutzt, damit sie allen übrigen Regeln vorgehen.
+    /// </summary>
+    public void HinterSchutzregelnEinreihen(long id)
+    {
+        var alle = Alle();
+        var regel = alle.Single(r => r.Id == id);
+        var rest = alle.Where(r => r.Id != id).ToList();
+        var schutz = rest.TakeWhile(r => r.Kategorie == Kategorie.Geschuetzt).Count();
+        rest.Insert(schutz, regel);
+        using var c = db.Oeffnen();
+        using var t = c.BeginTransaction();
+        for (var i = 0; i < rest.Count; i++)
+        {
+            using var cmd = c.Befehl("UPDATE regel SET reihenfolge = $r WHERE id = $id", ("$r", (i + 1) * 10), ("$id", rest[i].Id));
+            cmd.ExecuteNonQuery();
+        }
+        t.Commit();
     }
 
     public void Loeschen(long id)
@@ -259,6 +304,45 @@ public sealed class ProtokollRepository(Datenbank db)
     {
         using var c = db.Oeffnen();
         using var cmd = c.Befehl("DELETE FROM protokoll; DELETE FROM lauf;");
+        cmd.ExecuteNonQuery();
+    }
+}
+
+/// <summary>Absender und Domains, bei denen die Mail-Ansicht Bilder laden darf.</summary>
+public sealed class BildFreigabeRepository(Datenbank db)
+{
+    public bool Erlaubt(string absender)
+    {
+        var a = absender.Trim();
+        var domain = a.Contains('@') ? a[(a.LastIndexOf('@') + 1)..] : "";
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("SELECT art, wert FROM bild_freigabe");
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            var wert = r.GetString(1);
+            if (r.GetString(0) == "Absender" ? string.Equals(wert, a, StringComparison.OrdinalIgnoreCase)
+                : domain.Equals(wert, StringComparison.OrdinalIgnoreCase) || domain.EndsWith("." + wert, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    public void Erlauben(string art, string wert)
+    {
+        if (art is not ("Absender" or "Domain") || string.IsNullOrWhiteSpace(wert)) throw new ArgumentException("Ungültige Freigabe.");
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("INSERT OR IGNORE INTO bild_freigabe (art, wert) VALUES ($a, $w)", ("$a", art), ("$w", wert.Trim()));
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Entfernt alle Freigaben, die diesen Absender betreffen (Adresse und Domain).</summary>
+    public void Entziehen(string absender)
+    {
+        var a = absender.Trim();
+        var domain = a.Contains('@') ? a[(a.LastIndexOf('@') + 1)..] : "";
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("DELETE FROM bild_freigabe WHERE (art='Absender' AND wert=$a) OR (art='Domain' AND ($d = wert OR $d LIKE '%.' || wert))", ("$a", a), ("$d", domain));
         cmd.ExecuteNonQuery();
     }
 }

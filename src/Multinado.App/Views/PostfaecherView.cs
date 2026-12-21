@@ -15,16 +15,32 @@ public sealed class PostfaecherView : UserControl
     {
         var oben = new StackPanel();
         oben.Children.Add(UiHelfer.Titel("Postfächer"));
-        oben.Children.Add(UiHelfer.Hinweis("Hier legst du die E-Mail-Konten an, die Multinado sichten soll. Passwörter werden verschlüsselt nur auf diesem PC gespeichert."));
+        oben.Children.Add(UiHelfer.Hinweis("Hier legst du die E-Mail-Konten an, die Multinado sichten soll. Passwörter werden verschlüsselt nur auf diesem PC gespeichert. Doppelklick auf ein Postfach startet den Probelauf nur für dieses Postfach; Rechtsklick zeigt alle Möglichkeiten."));
         oben.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Neues Postfach …", (_, _) => Bearbeiten(new Konto())),
+            UiHelfer.Knopf("Abrufen", async (_, _) => { if (_tabelle.SelectedItem is Konto k) await AbrufenAsync(k); }, true),
             UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is Konto k) Bearbeiten(k); }, true),
             UiHelfer.Knopf("Löschen", (_, _) => Loeschen(), true)));
         foreach (var (kopf, feld, breite) in new[] { ("Name", "Name", 160.0), ("E-Mail-Adresse", "Adresse", 220.0), ("IMAP-Server", "ImapServer", 200.0) })
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
         _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Aktiv", Binding = new Binding("Aktiv") { Mode = BindingMode.OneWay }, Width = new DataGridLength(70) });
         _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Nur Vorschau", Binding = new Binding("Vorschau") { Mode = BindingMode.OneWay }, Width = new DataGridLength(110) });
-        _tabelle.MouseDoubleClick += (_, _) => { if (_tabelle.SelectedItem is Konto k) Bearbeiten(k); };
+        _tabelle.MouseDoubleClick += async (_, e) => { if (e.OriginalSource is FrameworkElement { DataContext: Konto k }) await AbrufenAsync(k); };
+        _tabelle.ContextMenu = new ContextMenu();   // ohne vorhandenes Menü löst WPF das Öffnen-Ereignis nicht aus
+        _tabelle.ContextMenuOpening += (_, e) =>
+        {
+            if (e.OriginalSource is not FrameworkElement { DataContext: Konto k }) { e.Handled = true; return; }
+            _tabelle.SelectedItem = k;
+            var m = new ContextMenu();
+            var abrufen = new MenuItem { Header = "Abrufen (Probelauf nur für dieses Postfach)", FontWeight = FontWeights.SemiBold };
+            abrufen.Click += async (_, _) => await AbrufenAsync(k);
+            var bearbeiten = new MenuItem { Header = "Bearbeiten …" };
+            bearbeiten.Click += (_, _) => Bearbeiten(k);
+            var loeschen = new MenuItem { Header = "Löschen …" };
+            loeschen.Click += (_, _) => Loeschen();
+            m.Items.Add(abrufen); m.Items.Add(bearbeiten); m.Items.Add(new Separator()); m.Items.Add(loeschen);
+            _tabelle.ContextMenu = m;
+        };
         var d = new DockPanel();
         DockPanel.SetDock(oben, Dock.Top);
         d.Children.Add(oben); d.Children.Add(_tabelle);
@@ -33,6 +49,15 @@ public sealed class PostfaecherView : UserControl
     }
 
     void Laden() => _tabelle.ItemsSource = App.Konten.Alle();
+
+    /// <summary>Einzelabruf: wechselt zur Übersicht und startet dort einen Probelauf nur für dieses Postfach.</summary>
+    static async Task AbrufenAsync(Konto k)
+    {
+        if (!k.Aktiv) { UiHelfer.Info($"Das Postfach „{k.Name}“ ist ausgeschaltet. Schalte unter „Bearbeiten“ den Haken „Postfach sichten“ ein, um es abzurufen."); return; }
+        if (App.Hauptfenster is not MainWindow mw) return;
+        mw.Anzeigen("Übersicht");
+        if (mw.AktuelleSeite is UebersichtView u) await u.ProbelaufAsync(k.Id);
+    }
 
     void Loeschen()
     {

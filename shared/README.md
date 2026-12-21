@@ -1,17 +1,18 @@
 # Multinado – Übergabe an die Webseite
 
-Stand: 2026-12-18T01:22:14+01:00 · Veröffentlichte Version: 0.10.1
+Stand: 2026-12-21T22:27:15+01:00 · Veröffentlichte Version: 0.10.2
 
 Dieser Ordner wird automatisch erzeugt. Die Webseite liest nur von hier und ändert hier nichts.
 
 ## Änderungen in diesem Stand
 - datenschutz.md
+- produkt.json
 - release.json
 - server-dateien.json
 - versionsverlauf.json
+- webseite.json
 
 ## Noch offen (Platzhalter, noch nicht verwenden)
-- adressen.basisUrl: Domain noch nicht festgelegt (Hosting netcup)
 - produkt.lizenzmodell.preis: Preismodell offen
 
 ## Dateien
@@ -29,8 +30,8 @@ Dieser Ordner wird automatisch erzeugt. Die Webseite liest nur von hier und änd
 
 ## Laufzeitdaten
 Version, Größe, Hash und Änderungsliste nie fest einbauen. Zur Laufzeit per fetch() laden:
-- https://OFFEN-domain.invalid/releases/release.json
-- https://OFFEN-domain.invalid/releases/versionsverlauf.json
+- https://multinado.email/releases/release.json
+- https://multinado.email/releases/versionsverlauf.json
 
 Diese beiden Dateien liegen im Upload-Ordner unter releases/ und werden bei jedem Paket aktualisiert.
 

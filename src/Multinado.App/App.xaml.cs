@@ -14,6 +14,7 @@ public partial class App : Application
     public static KontenRepository Konten { get; private set; } = null!;
     public static RegelnRepository Regeln { get; private set; } = null!;
     public static ProtokollRepository Protokoll { get; private set; } = null!;
+    public static BildFreigabeRepository BildFreigaben { get; private set; } = null!;
     public static Window? Hauptfenster { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -30,6 +31,7 @@ public partial class App : Application
             Konten = new KontenRepository(Db);
             Regeln = new RegelnRepository(Db);
             Protokoll = new ProtokollRepository(Db);
+            BildFreigaben = new BildFreigabeRepository(Db);
             var splash = new SplashFenster();
             splash.Show();
             var haupt = new MainWindow();

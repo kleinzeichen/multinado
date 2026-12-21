@@ -43,17 +43,27 @@ public sealed record MailKopf(
     }
 }
 
-/// <summary>Eine Regel: wenn <see cref="Feld"/> per <see cref="Vergleich"/> zu einem der <see cref="Werte"/> passt, dann <see cref="Kategorie"/>.</summary>
+/// <summary>Eine Bedingung: <see cref="Feld"/> passt per <see cref="Vergleich"/> zu einem der <see cref="Werte"/> (ODER innerhalb der Werte).</summary>
+public sealed record Bedingung(Feld Feld, Vergleich Vergleich, IReadOnlyList<string> Werte)
+{
+    /// <summary>Abmeldelink braucht keine Werte, Spam-Ordner optional (Domains).</summary>
+    public bool OhneWerte => Feld is Feld.AbmeldeLink or Feld.SpamOrdner;
+}
+
+/// <summary>Eine Regel: wenn ALLE <see cref="Bedingungen"/> passen (UND), dann <see cref="Kategorie"/>.</summary>
 public sealed record Regel(
     long Id,
     string Name,
-    Feld Feld,
-    Vergleich Vergleich,
-    IReadOnlyList<string> Werte,
+    IReadOnlyList<Bedingung> Bedingungen,
     Kategorie Kategorie,
     int? FristTage = null,
     int Reihenfolge = 0,
-    bool Aktiv = true);
+    bool Aktiv = true)
+{
+    /// <summary>Kurzform für eine Regel mit genau einer Bedingung.</summary>
+    public Regel(long id, string name, Feld feld, Vergleich vergleich, IReadOnlyList<string> werte, Kategorie kategorie, int? fristTage = null, int reihenfolge = 0, bool aktiv = true)
+        : this(id, name, [new Bedingung(feld, vergleich, werte)], kategorie, fristTage, reihenfolge, aktiv) { }
+}
 
 /// <summary>Ergebnis der Einordnung: Kategorie, auslösende Regel (oder null) und Frist in Tagen.</summary>
 public sealed record Einordnung(Kategorie Kategorie, Regel? Regel, int? FristTage);

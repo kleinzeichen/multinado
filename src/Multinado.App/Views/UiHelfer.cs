@@ -142,10 +142,22 @@ internal static class UiHelfer
             d.Children.Add(hilfe); d.Children.Add(inhalt);
             kern = d;
         }
+        // Mindestgröße: kleiner geschoben wird gescrollt statt abgeschnitten (waagerecht und senkrecht)
+        // Inhalt folgt der sichtbaren Breite (Texte brechen um), aber nie schmaler als die Mindestbreite; darunter wird gerollt.
+        if (inhalt is ScrollViewer { Content: FrameworkElement fe } sv)
+        {
+            sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            fe.MinWidth = Math.Max(300, breite - 130);
+            void Anpassen() { if (sv.ViewportWidth > 0) fe.Width = Math.Max(fe.MinWidth, sv.ViewportWidth); }
+            sv.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Anpassen(); };
+            sv.Loaded += (_, _) => Anpassen();
+        }
         var besitzer = Besitzer();
+        // nie größer als der freie Bildschirmbereich (kleine oder skalierte Bildschirme), sonst wären Buttons unerreichbar
+        var flaeche = SystemParameters.WorkArea;
         var w = new Window
         {
-            Title = titel, Width = breite, Height = hoehe, Owner = besitzer,
+            Title = titel, Width = Math.Min(breite, flaeche.Width - 40), Height = Math.Min(hoehe, flaeche.Height - 40), Owner = besitzer, MinWidth = 380, MinHeight = 280,
             WindowStartupLocation = besitzer is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             Content = new Border { Padding = new Thickness(20), Child = kern }, ShowInTaskbar = false,
         };

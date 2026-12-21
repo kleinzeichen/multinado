@@ -1,6 +1,6 @@
 # Fachspezifikation Multinado
 
-Stand 2026-12-17 · Version 0.10.0 · Herausgeber kleinzeichen
+Stand 2026-12-21 · Version 0.10.2 · Herausgeber kleinzeichen
 Status: **Entwurf zur Freigabe.** Mit „Annahme“ markierte Punkte stammen aus den Klärfragen vom 2026-12-17 und sind von Olli noch nicht bestätigt. Fachliche Entscheidungen werden unten mit Datum festgehalten; bei Widerspruch gilt die jüngere.
 
 ## 1. Zweck
@@ -26,9 +26,9 @@ Selbstständige, kleine Büros und Vereine, Privatpersonen mit vollen Postfäche
 | Probelauf | Einmaliges Ansehen der neuesten Mails im Vorschau-Modus |
 
 ## 4. Einordnung und Vorrang
-Jede aktive Regel prüft ein Feld: Absender, Absender-Domain, Betreff, Textauszug, Kennzeichen (IMAP-Keyword bzw. Gmail-Label), Abmeldelink (Kopfzeile List-Unsubscribe) oder Spam-Ordner. Vergleiche: enthält, ist genau, beginnt mit, endet mit; immer ohne Groß-/Kleinschreibung. „Endet mit“ bei Domains trifft nur ganze Domainteile (bank.de trifft post.bank.de, nicht meinebank.de).
+Jede aktive Regel hat eine oder mehrere Bedingungen, die alle passen müssen (UND); die Suchbegriffe innerhalb einer Bedingung genügen einzeln (ODER). Jede Bedingung prüft ein Feld: Absender, Absender-Domain, Betreff, Textauszug, Kennzeichen (IMAP-Keyword bzw. Gmail-Label), Abmeldelink (Kopfzeile List-Unsubscribe) oder Spam-Ordner. Vergleiche: enthält, ist genau, beginnt mit, endet mit; immer ohne Groß-/Kleinschreibung. „Endet mit“ bei Domains trifft nur ganze Domainteile (bank.de trifft post.bank.de, nicht meinebank.de).
 
-Passen mehrere Regeln, gilt der Vorrang **Geschützt > Wichtig > Spam-Verdacht > Unerwünscht > Newsletter**; innerhalb derselben Einordnung die kleinste Reihenfolge-Nummer. Damit landet eine Rechnung mit Abmeldelink nie im Papierkorb.
+Die Regelliste wird **von oben nach unten** geprüft (kleinste Reihenfolge-Nummer zuerst); die **erste** passende Regel entscheidet (ab 0.10.2, Entscheidung Olli 2026-12-18). Die Vorlagen sind so nummeriert, dass Schutz und Wichtiges (10–40) vor Spam-Verdacht, Newsletter und Unerwünschtem stehen. Korrekturen aus dem Probelauf („Absender/Domain künftig als …“) legen eine Regel direkt hinter den Schutzregeln an und gehen damit allen anderen vor.
 
 | Einordnung | Aktion |
 |---|---|
@@ -63,6 +63,12 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 | Hilfefenster (eigener Thread, neben der App nutzbar), Erklärung je Eingabefeld, Dialog-Hilfe | 0.10.1 |
 | Eigene Meldungsdialoge statt Windows-MessageBox | 0.10.1 |
 | Regeln in der Liste ein-/ausschalten, „Alle ein/aus“ | 0.10.1 |
+| Abruf-Grenze gilt für Posteingang und Spam-Ordner zusammen; Probelauf lädt auf Wunsch weitere ältere Mails (UID-Stand je Ordner) | 0.10.2 |
+| Übersicht bleibt beim Seitenwechsel erhalten; Einzelabruf je Postfach (Rechtsklick/Doppelklick) | 0.10.2 |
+| Mail-Ansicht als reiner Text; Bilder nur nach Warnung für Mail, Absender oder Domain (WebView2, Skripte aus, keine Navigation) | 0.10.2 |
+| Korrektur im Probelauf per Rechtsklick → Absender-/Domain-Regel ganz oben | 0.10.2 |
+| Regeln mit mehreren UND-Bedingungen (Tabs), Spalten Reihenfolge und Frist, erste passende Regel gewinnt | 0.10.2 |
+| Updates: automatische Prüfung (Start, alle 4 h), Hinweis und Fortschritt in der Fußleiste, Button „Nach Updates suchen“ | 0.10.2 |
 | Absturzberichte: Abfrage nach Fehler, Modus Fragen/Immer/Nie, Postausgang lokal | 0.10.1 (Server-Skript offen) |
 | KI-Zugangsdaten (API-Schlüssel DPAPI, Modell, Ollama-Adresse) | 0.10.1 (Anbindung geplant) |
 | Einstellungen in der DB (Fristen, Abruf, Start, KI, Fehlerberichte) | 0.10.0 |
@@ -80,17 +86,16 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 - Version 0.10.0 öffnet Postfächer nur lesend (`FolderAccess.ReadOnly`, kein Setzen von „gelesen“).
 - Löschsicherheit (Annahme 6): zuerst nur Verschieben in den Multinado-Papierkorb (umkehrbar); endgültiges Löschen erst nach Frist. Neue Postfächer starten im Vorschau-Modus und müssen bewusst scharf geschaltet werden.
 - KI nur nach ausdrücklicher Zustimmung je Anbieter; übertragen werden höchstens Absender, Betreff und ein auf 500 Zeichen gekürzter Textauszug.
-- Absturzberichte (Programmfehler, keine Mails): Standard „Jedes Mal fragen“; Bericht wird vor dem Senden gezeigt, E-Mail-Adressen und Dateipfade werden entfernt; Ablage %LOCALAPPDATA%\Multinado\logs\absturz, Versand nur per POST an {basisUrl}/api/fehler.php, solange keine Domain feststeht bleibt er im Postausgang.
+- Absturzberichte (Programmfehler, keine Mails): Standard „Jedes Mal fragen“; Bericht wird vor dem Senden gezeigt, E-Mail-Adressen und Dateipfade werden entfernt; Ablage %LOCALAPPDATA%\Multinado\logs\absturz, Versand nur per POST an {basisUrl}/api/fehler.php; bis das Server-Skript antwortet, bleibt er im Postausgang.
 - KI-API-Schlüssel per DPAPI verschlüsselt in der DB (Typ „geheim“).
 - Papierkorb: automatisch gelöscht werden nur Mails, die die Frist erreicht haben; den ganzen Papierkorb leert nur der Nutzer per Button.
 - Protokoll speichert Absender und Betreff (für Nachvollziehbarkeit), keine Mailtexte; Nutzer kann es leeren.
 - CSV-Export schützt vor Formel-Injektion.
 
 ## 8. Technik
-C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–004), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung erst, wenn die Domain feststeht.
+C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–006), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF; Mail-Ansicht mit Bildern über Microsoft Edge WebView2, Skripte aus, nur Bilder werden nachgeladen), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung gegen https://multinado.email/releases/.
 
 ## 9. Offene Entscheidungen
-- Domain (Annahme 2: multinado.de bei netcup) – bis dahin Platzhalter, keine Update-Prüfung.
 - Preismodell offen (Annahme 9).
 - Code-Signierung offen.
 - Rechtliche Prüfung des Datenschutztextes.
@@ -99,9 +104,16 @@ C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Re
 - 2026-12-17: Repo kleinzeichen/multinado wird weiterverwendet, kein lokales .git, Push über temporären Ordner.
 - 2026-12-17: gmail_cleanup.js ist fachliche Basis.
 - 2026-12-17: Programm-Icon aus „Multinado Basis Icon“ (16/32/48/256 px, Medien\).
+- 2026-12-18: Fachspezifikation als Entwurf freigegeben (Annahmen 1–9 gelten, spätere Anpassungen möglich).
+- 2026-12-18: Programm-Icon freigegeben; Wortmarke „Multi“ weiß + „nado“ neongrün freigegeben. Keine Markeneintragung vorerst.
+- 2026-12-18: Startbanner 2,0 s statt 1,5 s (ab nächstem Build).
+- 2026-12-18: Domain multinado.email (basisUrl); Webseite und Domains sind Aufgabe des Webseiten-Projekts.
 - 2026-12-18: Keine Windows-MessageBox, immer eigene Dialoge im App-Look, mittig über der App.
 - 2026-12-18: Hilfe als eigenes, verschiebbares Fenster; Hilfe für jedes Eingabefeld; Dialoge mit eigener Hilfe.
 - 2026-12-18: Papierkorb-Frist gilt je Mail; ganzen Papierkorb leeren nur per Button des Nutzers.
 - 2026-12-18: Protokoll abschaltbar mit Warnung; Anzeige letzter Lauf plus Nachladen.
 - 2026-12-18: Absturzberichte mit Abfragefenster nach dem Fehler.
 - 2026-12-18: Während der Beta kein Opus als Modell (auch nicht für Subagenten und Prüfungen), außer auf ausdrückliche Anforderung oder beim Verlassen der Beta.
+- 2026-12-18: Regeln: Liste oben zuerst, unten zuletzt (erste passende Regel gewinnt); bearbeitete Regel rückt an ihren Platz; mehrere UND-Bedingungen in Tabs; Spalten Frist und Reihenfolge.
+- 2026-12-18: Abruf-Grenze muss exakt gelten; Probelauf soll weitere Mails nachladen können. Mail-Ansicht nur Text, Bilder optional mit Warnung (Mail/Absender/Domain).
+- 2026-12-18: Updates wie in Talerwabe (Hinweis Fußleiste, Dialog, Fortschrittsbalken) plus „Nach Updates suchen“ auf der Info-Seite.

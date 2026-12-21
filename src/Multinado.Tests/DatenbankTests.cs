@@ -75,6 +75,65 @@ public sealed class DatenbankTests : IDisposable
     }
 
     [Fact]
+    public void Regel_mit_mehreren_Bedingungen_speichern_und_loeschen()
+    {
+        var repo = new RegelnRepository(_db);
+        var b = new List<Bedingung> { new(Feld.AbsenderDomain, Vergleich.EndetMit, ["kanzlei.de"]), new(Feld.AbmeldeLink, Vergleich.Enthaelt, []) };
+        var id = repo.Speichern(new Regel(0, "Kanzlei-Rundschreiben", b, Kategorie.Newsletter, 7, 1));
+        var r = repo.Alle().First();
+        Assert.Equal(id, r.Id);
+        Assert.Equal(2, r.Bedingungen.Count);
+        Assert.Equal(Feld.AbmeldeLink, r.Bedingungen[1].Feld);
+        repo.Speichern(r with { Bedingungen = [b[0]] });
+        Assert.Single(repo.Alle().Single(x => x.Id == id).Bedingungen);
+        Assert.Throws<ArgumentException>(() => repo.Speichern(r with { Bedingungen = [] }));
+        repo.Loeschen(id);
+        using var c = _db.Oeffnen();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM regel_bedingung WHERE regel_id = $id";
+        cmd.Parameters.AddWithValue("$id", id);
+        Assert.Equal(0L, (long)cmd.ExecuteScalar()!);
+    }
+
+    [Fact]
+    public void Vorlagen_stehen_nach_altem_Vorrang()
+    {
+        int Rang(Kategorie k) => k switch { Kategorie.Geschuetzt => 0, Kategorie.Wichtig => 1, Kategorie.SpamVerdacht => 2, Kategorie.Unerwuenscht => 3, Kategorie.Newsletter => 4, _ => 5 };
+        var raenge = new RegelnRepository(_db).Alle().Select(r => Rang(r.Kategorie)).ToList();
+        Assert.Equal(raenge.Order(), raenge);
+    }
+
+    [Fact]
+    public void Korrektur_kommt_direkt_hinter_die_Schutzregeln()
+    {
+        var repo = new RegelnRepository(_db);
+        for (var i = 0; i < 12; i++)
+        {
+            var id = repo.Speichern(new Regel(0, $"K{i}", Feld.Absender, Vergleich.Gleich, [$"x{i}@y.de"], Kategorie.Unerwuenscht, null, 999));
+            repo.HinterSchutzregelnEinreihen(id);
+        }
+        var alle = repo.Alle();
+        Assert.Equal(Kategorie.Geschuetzt, alle[0].Kategorie);
+        Assert.Equal("K11", alle[1].Name);
+        Assert.Equal(alle.Select(r => r.Reihenfolge), alle.Select((_, i) => (i + 1) * 10));
+    }
+
+    [Fact]
+    public void Bildfreigabe_fuer_Absender_und_Domain()
+    {
+        var repo = new BildFreigabeRepository(_db);
+        Assert.False(repo.Erlaubt("news@shop.de"));
+        repo.Erlauben("Domain", "shop.de");
+        Assert.True(repo.Erlaubt("News@mail.SHOP.de"));
+        Assert.False(repo.Erlaubt("a@meinshop.de"));
+        repo.Entziehen("news@mail.shop.de");
+        Assert.False(repo.Erlaubt("news@shop.de"));
+        repo.Erlauben("Absender", "a@b.de");
+        Assert.True(repo.Erlaubt("A@B.de"));
+        Assert.False(repo.Erlaubt("c@b.de"));
+    }
+
+    [Fact]
     public void Konto_anlegen_aendern_loeschen()
     {
         var repo = new KontenRepository(_db);

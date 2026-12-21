@@ -14,11 +14,7 @@ public sealed class InfoView : UserControl
 
         var g = UiHelfer.Formular();
         void W(string k, string v) => UiHelfer.Zeile(g, k, new TextBox { Text = v, IsReadOnly = true, BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent, TextWrapping = TextWrapping.Wrap });
-        var version = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        var vl = TextAnzeige.Link(Produkt.Version + " (Versionsverlauf anzeigen)", "https://versionsverlauf.invalid/");
-        vl.RequestNavigate += (_, e) => { e.Handled = true; Versionsverlauf(); };
-        version.Inlines.Add(vl);
-        UiHelfer.Zeile(g, "Version", version);
+        UiHelfer.Zeile(g, "Version", new TextBlock { Text = Produkt.Version, VerticalAlignment = VerticalAlignment.Center });
         W("Datenbank", App.Db.Pfad);
         W("Betriebssystem", Environment.OSVersion.VersionString);
         p.Children.Add(UiHelfer.Karte(g));
@@ -47,6 +43,7 @@ public sealed class InfoView : UserControl
 
         p.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Versionsverlauf …", (_, _) => Versionsverlauf()),
+            UiHelfer.Knopf("Nach Updates suchen", async (_, _) => { if (App.Hauptfenster is MainWindow mw) await mw.UpdatePruefenAsync(manuell: true); }, true),
             UiHelfer.Knopf("Impressum …", (_, _) => TextAnzeige.Fenster("Impressum", Produkt.Ressource("impressum.md")), true),
             UiHelfer.Knopf("Datenschutz …", (_, _) => TextAnzeige.Fenster("Datenschutz", Produkt.Ressource("datenschutz.md")), true)));
         Content = UiHelfer.Rollbar(p);
