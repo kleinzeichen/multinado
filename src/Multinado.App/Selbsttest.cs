@@ -11,6 +11,22 @@ namespace Multinado.App;
 /// </summary>
 internal static class Selbsttest
 {
+    /// <summary>Entwickler-Abruftest (--abruftest): liest alle aktiven Postfächer nur lesend ein und schreibt Dauer und Mengen nach abruftest.txt.</summary>
+    public static async void AbrufTesten()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var log = new System.Text.StringBuilder($"Abruftest {Produkt.Version} {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        Abrufdienst.StatusGeaendert += () => log.AppendLine($"{sw.Elapsed:mm\\:ss} {Abrufdienst.Status}");
+        await Abrufdienst.StartenAsync();
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        var mails = App.Mails.Alle();
+        var ent = Auswertung.Erstellen(mails);
+        log.AppendLine($"Laden+Bewerten von {mails.Count} Mails: {t.ElapsedMilliseconds} ms");
+        foreach (var g in ent.GroupBy(e => e.Einordnung.Kategorie.Name + " / " + e.Aktion).OrderByDescending(g => g.Count())) log.AppendLine($"  {g.Key}: {g.Count()}");
+        try { File.WriteAllText(Path.Combine(BootstrapSettings.Ordner, "abruftest.txt"), log.ToString()); } catch { }
+        Application.Current.Shutdown(0);
+    }
+
     public static void Starten()
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
@@ -45,7 +61,9 @@ internal static class Selbsttest
             Pruefe("Impressum", () => { Schliesser(); Views.TextAnzeige.Fenster("Impressum", Produkt.Ressource("impressum.md")); });
             Pruefe("Datenschutz", () => { Schliesser(); Views.TextAnzeige.Fenster("Datenschutz", Produkt.Ressource("datenschutz.md")); });
             Pruefe("Versionsverlauf", () => { Schliesser(); Views.InfoView.Versionsverlauf(); });
-            erg.AppendLine("Regeln: " + App.Regeln.Alle().Count + ", Einstellungen: " + App.Einstellungen.Alle().Count);
+            erg.AppendLine("Regeln: " + App.Regeln.Alle().Count + ", Einordnungen: " + App.Kategorien.Alle().Count + ", Einstellungen: " + App.Einstellungen.Alle().Count + ", Mails im Bestand: " + App.Mails.Alle().Count);
+            erg.AppendLine("Datenbank: " + App.Db.Pfad + (App.Db.Pfad.StartsWith(BootstrapSettings.InstallOrdner + "\\", StringComparison.OrdinalIgnoreCase) ? " FEHLER (im Programmordner)" : " ok"));
+            Pruefe("Bewertung des Bestands", () => Auswertung.Erstellen(App.Mails.Alle()));
             erg.AppendLine("Passwortschutz: " + (Passwortschutz.Lesen(Passwortschutz.Schuetzen("pruef")) == "pruef" ? "ok" : "FEHLER"));
             try { File.WriteAllText(Path.Combine(BootstrapSettings.Ordner, "selbsttest.txt"), erg.ToString()); } catch { }
             Application.Current.Shutdown(0);

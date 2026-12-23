@@ -1,5 +1,15 @@
 # Versionsverlauf
 
+## 0.11.0
+- Multinado liest jetzt den **ganzen Bestand** deiner Postfächer ein, die neuesten Mails zuerst, in Schritten von 2000 Mails (einstellbar), und macht automatisch weiter, bis alles eingelesen ist. Auch Postfächer mit über 10 000 Mails lassen sich so komplett sichten. Danach kommen bei jedem Abruf nur die neuen Mails dazu; vom Server verschwundene Mails verschwinden auch in Multinado.
+- Abruf automatisch kurz nach dem Start und danach im eingestellten Abstand. Der Button „Jetzt abrufen“ startet sofort, „Abruf anhalten“ hält an.
+- Neue **Übersicht** statt Probelauf: Kacheln mit der Anzahl je Einordnung (Klick filtert), „Wichtig offen“ für alles, was dir vorgelegt wird, „Ohne Einordnung“ für Mails, zu denen noch eine Regel fehlt, dazu Suche in Absender und Betreff und Auswahl des Postfachs. Vorgelegte Mails lassen sich per Rechtsklick als erledigt markieren. Neu im Rechtsklick: „Eigene Regel aus dieser Mail anlegen …“.
+- Neue Seite **Einordnungen**: Die Fächer (Wichtig, Newsletter, Unerwünscht …) sind jetzt eine eigene Liste. Du kannst eigene anlegen, z. B. „Vereinspost – nach 14 Tagen in den Papierkorb“, und bestehende umbenennen, ändern oder löschen. Die Newsletter-Frist steht jetzt dort statt in den Einstellungen.
+- **Speicherort**: Die Daten liegen jetzt getrennt vom Programm im Ordner „Multinado-Daten“ und bleiben so bei Updates und Deinstallation erhalten. Vorhandene Daten werden beim ersten Start automatisch übernommen. In den Einstellungen lässt sich der Datenordner ändern, z. B. auf ein anderes Laufwerk.
+- Vor jedem Update, das die Datenbank verändert, legt Multinado eine Sicherung an (die letzten fünf bleiben).
+- Postfächer zeigen, wie viele Mails schon eingelesen sind und wann zuletzt abgerufen wurde.
+- Das Protokoll trägt eine Mail nur noch ein, wenn sich ihre Einordnung ändert, und bleibt auch bei großen Postfächern flüssig.
+
 ## 0.10.2
 - Das Startbild bleibt etwas länger stehen (2 Sekunden).
 - Multinado kennt jetzt seine Webseite multinado.email: Prüfung auf neue Versionen und, nach deiner Zustimmung, Versand von Absturzberichten an diese Adresse.

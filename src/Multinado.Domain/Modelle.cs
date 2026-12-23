@@ -1,20 +1,44 @@
 namespace Multinado.Domain;
 
-/// <summary>Einordnung einer Mail. Reihenfolge = Vorrang bei gleicher Regelposition nicht relevant; Vorrang regelt die Regelreihenfolge.</summary>
-public enum Kategorie
+/// <summary>Was mit Mails einer Einordnung geschieht.</summary>
+public enum Behandlung
 {
-    /// <summary>Keine Regel greift: Mail bleibt unverändert im Posteingang.</summary>
-    Normal,
-    /// <summary>Wird dem Nutzer vorgelegt (z. B. Anwalt, Rechnung, Behörde).</summary>
-    Wichtig,
+    /// <summary>Nichts tun: Mail bleibt im Posteingang.</summary>
+    Behalten,
+    /// <summary>Dem Nutzer vorlegen (z. B. Anwalt, Rechnung, Behörde); Mail bleibt im Posteingang.</summary>
+    Vorlegen,
     /// <summary>Darf nie verschoben oder gelöscht werden.</summary>
-    Geschuetzt,
+    Schuetzen,
     /// <summary>Bleibt eine Frist sichtbar, danach in den Papierkorb.</summary>
-    Newsletter,
+    NachFrist,
     /// <summary>Sofort in den Papierkorb.</summary>
-    Unerwuenscht,
-    /// <summary>Liegt im Spam-Ordner, stammt aber von einer bekannten Domain: nur markieren, nie löschen.</summary>
-    SpamVerdacht,
+    Sofort,
+    /// <summary>Nur markieren (z. B. Spam-Verdacht), nie verschieben oder löschen.</summary>
+    Markieren,
+}
+
+/// <summary>
+/// Eine Einordnung aus der Liste „Einordnungen“ (vom Nutzer erweiterbar): Name, Behandlung und bei <see cref="Behandlung.NachFrist"/>
+/// die Frist in Tagen. Die statischen Felder sind die mitgelieferten Einordnungen mit den Ids aus Migration 007.
+/// </summary>
+public sealed record Kategorie(long Id, string Name, Behandlung Behandlung, int? FristTage = null, int Reihenfolge = 0, string Beschreibung = "")
+{
+    /// <summary>Keine Regel greift.</summary>
+    public static readonly Kategorie Normal = new(0, "Ohne Einordnung", Behandlung.Behalten);
+    public static readonly Kategorie Geschuetzt = new(1, "Geschützt", Behandlung.Schuetzen, null, 10);
+    public static readonly Kategorie Wichtig = new(2, "Wichtig", Behandlung.Vorlegen, null, 20);
+    public static readonly Kategorie SpamVerdacht = new(3, "Spam-Verdacht", Behandlung.Markieren, null, 30);
+    public static readonly Kategorie Unerwuenscht = new(4, "Unerwünscht", Behandlung.Sofort, null, 40);
+    public static readonly Kategorie Newsletter = new(5, "Newsletter", Behandlung.NachFrist, 3, 50);
+
+    /// <summary>Anzeige in Auswahllisten, z. B. „Newsletter – nach 3 Tagen in den Papierkorb“.</summary>
+    public string Anzeige => $"{Name} – {Klartext.BehandlungKurz(Behandlung, FristTage)}";
+
+    public override string ToString() => Name;
+
+    /// <summary>Gleich ist, was dieselbe Id hat (Name oder Frist können sich zwischendurch geändert haben).</summary>
+    public bool Equals(Kategorie? other) => other is not null && other.Id == Id;
+    public override int GetHashCode() => Id.GetHashCode();
 }
 
 /// <summary>Welcher Teil der Mail geprüft wird.</summary>
@@ -43,6 +67,9 @@ public sealed record MailKopf(
     }
 }
 
+/// <summary>Eine Mail aus dem Postfach samt Ordnername und UID (nur Kopfdaten und kurzer Textauszug).</summary>
+public sealed record PostfachMail(string Ordner, uint Uid, MailKopf Kopf);
+
 /// <summary>Eine Bedingung: <see cref="Feld"/> passt per <see cref="Vergleich"/> zu einem der <see cref="Werte"/> (ODER innerhalb der Werte).</summary>
 public sealed record Bedingung(Feld Feld, Vergleich Vergleich, IReadOnlyList<string> Werte)
 {
@@ -66,7 +93,11 @@ public sealed record Regel(
 }
 
 /// <summary>Ergebnis der Einordnung: Kategorie, auslösende Regel (oder null) und Frist in Tagen.</summary>
-public sealed record Einordnung(Kategorie Kategorie, Regel? Regel, int? FristTage);
+public sealed record Einordnung(Kategorie Kategorie, Regel? Regel, int? FristTage)
+{
+    /// <summary>Wahr, wenn keine Regel gegriffen hat und die KI die Einordnung vorgeschlagen hat.</summary>
+    public bool DurchKi { get; init; }
+}
 
 /// <summary>Was mit der Mail geschehen soll.</summary>
 public enum Aktion
@@ -81,6 +112,10 @@ public enum Aktion
     Abwarten,
     /// <summary>Als Spam-Verdacht markieren, nicht löschen.</summary>
     Markieren,
+    /// <summary>Liegt im Multinado-Papierkorb; wird ab <see cref="Entscheidung.FaelligAm"/> endgültig gelöscht.</summary>
+    ImPapierkorb,
+    /// <summary>Liegt im Multinado-Papierkorb und hat die Frist erreicht: endgültig vom Server löschen.</summary>
+    Loeschen,
 }
 
 public sealed record Entscheidung(Aktion Aktion, Einordnung Einordnung, DateTimeOffset? FaelligAm);

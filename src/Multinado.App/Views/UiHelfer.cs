@@ -166,6 +166,18 @@ internal static class UiHelfer
         return w;
     }
 
+    /// <summary>Erstes Element des Typs im visuellen Baum unterhalb von <paramref name="e"/> (z. B. der ScrollViewer einer Tabelle).</summary>
+    public static T? Kind<T>(DependencyObject e) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(e); i++)
+        {
+            var c = VisualTreeHelper.GetChild(e, i);
+            if (c is T t) return t;
+            if (Kind<T>(c) is { } tief) return tief;
+        }
+        return null;
+    }
+
     public static void Fehler(string text) => Meldung.Zeigen(Produkt.Name, text, Meldung.Art.Fehler, "OK");
     public static void Info(string text) => Meldung.Zeigen(Produkt.Name, text, Meldung.Art.Info, "OK");
     public static bool Frage(string text, string ja = "Ja", string nein = "Nein") =>

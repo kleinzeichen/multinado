@@ -1,66 +1,92 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Threading;
 using Multinado.Data;
 using Multinado.Domain;
 using Multinado.Mail;
 
 namespace Multinado.App.Views;
 
-/// <summary>Eine Zeile im Ergebnis des Probelaufs. Kopf, Ordner und UID werden für Ansicht und Korrektur gebraucht.</summary>
-public sealed record VorschauZeile(long KontoId, string Postfach, string Ordner, uint Uid, MailKopf Kopf, string Einordnung, string Ergebnis, string Regel)
+/// <summary>Eine Zeile der Übersicht: Mail aus dem lokalen Bestand plus Entscheidung nach den aktuellen Regeln.</summary>
+public sealed class MailZeile(GespeicherteMail m, string postfach, Entscheidung e)
 {
-    public string Datum => Kopf.Datum.LocalDateTime.ToString("dd.MM.yyyy HH:mm");
-    public string Absender => Kopf.Absender;
-    public string Betreff => Kopf.Betreff;
+    public GespeicherteMail M { get; } = m;
+    public Entscheidung E { get; } = e;
+    public string Postfach { get; } = postfach;
+    public DateTimeOffset DatumWert => M.Kopf.Datum;
+    public string Datum => M.Kopf.Datum.LocalDateTime.ToString("dd.MM.yyyy HH:mm");
+    public string Absender => M.Kopf.Absender;
+    public string Betreff => M.Kopf.Betreff;
+    public string Einordnung => E.Einordnung.Kategorie.Id == 0 ? "" : E.Einordnung.Kategorie.Name + (E.Einordnung.DurchKi ? " (KI)" : "");
+    public string Regel => E.Einordnung.Regel?.Name ?? (E.Einordnung.DurchKi ? "Vorschlag der KI" : "");
+    public string Ergebnis => E.Aktion switch
+    {
+        Aktion.Abwarten when E.FaelligAm is { } f => $"Papierkorb ab {f.LocalDateTime:dd.MM.yyyy}",
+        Aktion.ImPapierkorb when E.FaelligAm is { } f => $"im Papierkorb, gelöscht ab {f.LocalDateTime:dd.MM.yyyy}",
+        Aktion.Vorlegen when M.Erledigt => "erledigt",
+        Aktion.Behalten when E.Einordnung.DurchKi && E.Einordnung.Kategorie.Behandlung is Behandlung.Sofort or Behandlung.NachFrist => "bleibt (KI-Vorschlag: aufräumen)",
+        _ => Klartext.Aktionen[E.Aktion],
+    };
+    public bool OffenWichtig => E.Aktion == Aktion.Vorlegen && !M.Erledigt;
 }
 
 /// <summary>
-/// Startseite: Probelauf über alle (oder ein einzelnes) Postfach, ohne auf dem Server etwas zu verändern.
-/// Ergebnis und Abrufstand sind statisch, damit sie beim Seitenwechsel erhalten bleiben; geleert wird nur bei einem neuen Probelauf.
+/// Startseite: der ganze eingelesene Bestand aller Postfächer mit der Einordnung nach den aktuellen Regeln.
+/// Kacheln oben filtern nach Einordnung, Suche und Postfach-Auswahl grenzen weiter ein. Das Einlesen läuft im Hintergrund weiter.
 /// </summary>
 public sealed class UebersichtView : UserControl
 {
-    static List<VorschauZeile> s_zeilen = [];
-    static readonly Dictionary<long, AbrufStand> s_staende = [];
-    static long? s_nurKonto;
-    static string s_status = "";
-    static bool s_laeuft;
-    static event Action? s_geaendert;
-
+    const string Alle = "Alle Postfächer";
     readonly TextBlock _status = UiHelfer.Hinweis("");
-    readonly DataGrid _tabelle = new() { MinHeight = 200 };
-    readonly ComboBox _filter = UiHelfer.Auswahl(["Alle Mails", "Nur Wichtiges", "Nur Papierkorb-Kandidaten"], "Alle Mails");
-    readonly Button _start, _weitere;
+    readonly TextBlock _bestand = UiHelfer.Hinweis("");
+    readonly DataGrid _tabelle = new() { MinHeight = 200, EnableRowVirtualization = true, EnableColumnVirtualization = true };
+    readonly ComboBox _postfach;
+    readonly TextBox _suche = new() { MinWidth = 240, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    readonly WrapPanel _kacheln = new() { Margin = new Thickness(0, 6, 0, 6) };
+    readonly Button _abrufen;
+    readonly DispatcherTimer _suchTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    List<MailZeile> _zeilen = [];
+    string _filter = "alle";
+    bool _laedt, _nochmal;
 
     public UebersichtView()
     {
         var oben = new StackPanel();
         oben.Children.Add(UiHelfer.Titel("Übersicht"));
-        var konten = App.Konten.Alle().Count(k => k.Aktiv);
-        var anzahl = Anzahl();
-        oben.Children.Add(UiHelfer.Hinweis(konten == 0
-            ? "Noch kein Postfach eingerichtet. Lege unter „Postfächer“ dein erstes E-Mail-Konto an. Danach zeigt dir der Probelauf hier, wie Multinado deine Mails einordnen würde."
-            : $"{konten} aktive(s) Postfach/Postfächer. Der Probelauf liest je Postfach die neuesten {anzahl} Mails (Posteingang und Spam-Ordner zusammen) und zeigt, was Multinado damit tun würde. Auf dem Mailserver wird dabei nichts verändert. Doppelklick zeigt eine Mail, Rechtsklick korrigiert die Einordnung."));
-        _start = UiHelfer.Knopf("Probelauf starten", async (_, _) => await ProbelaufAsync(null));
-        _start.IsEnabled = konten > 0;
-        _weitere = UiHelfer.Knopf($"Weitere {anzahl} Mails laden", async (_, _) => await WeitereAsync(), true);
-        _weitere.ToolTip = "Holt je Postfach die nächsten älteren Mails dazu. Die bisherige Liste bleibt stehen.";
-        _filter.SelectionChanged += (_, _) => Filtern();
-        _filter.ToolTip = "Blendet in der Tabelle nur einen Teil der Mails ein.";
-        oben.Children.Add(UiHelfer.Leiste(_start, _weitere, UiHelfer.Knopf("Postfächer …", (_, _) => (App.Hauptfenster as MainWindow)?.Anzeigen("Postfächer"), true), _filter));
+        var konten = App.Konten.Alle();
+        oben.Children.Add(UiHelfer.Hinweis(konten.Count == 0
+            ? "Noch kein Postfach eingerichtet. Lege unter „Postfächer“ dein erstes E-Mail-Konto an. Danach liest Multinado den Bestand ein und zeigt dir hier, wie es deine Mails einordnet."
+            : "Hier siehst du alle eingelesenen Mails und wie Multinado sie nach deinen Regeln einordnet. Die Kacheln filtern nach Einordnung. Doppelklick zeigt eine Mail, Rechtsklick korrigiert die Einordnung."));
+        _abrufen = UiHelfer.Knopf("Jetzt abrufen", async (_, _) =>
+        {
+            if (Abrufdienst.Laeuft) Abrufdienst.Anhalten();
+            else await Abrufdienst.StartenAsync();
+        });
+        _postfach = UiHelfer.Auswahl([Alle, .. konten.Select(k => k.Name)], Alle);
+        _postfach.SelectionChanged += (_, _) => Filtern();
+        _postfach.ToolTip = "Nur die Mails eines Postfachs zeigen.";
+        _suche.ToolTip = "Sucht in Absender und Betreff (Groß-/Kleinschreibung egal).";
+        _suche.TextChanged += (_, _) => { _suchTimer.Stop(); _suchTimer.Start(); };
+        _suchTimer.Tick += (_, _) => { _suchTimer.Stop(); Filtern(); };
+        var suchText = new TextBlock { Text = "Suchen:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) };
+        oben.Children.Add(UiHelfer.Leiste(_abrufen, suchText, _suche, _postfach));
+        oben.Children.Add(_kacheln);
         oben.Children.Add(_status);
+        oben.Children.Add(_bestand);
 
-        foreach (var (kopf, feld, breite) in new[] { ("Postfach", "Postfach", 110.0), ("Datum", "Datum", 120.0), ("Absender", "Absender", 200.0), ("Betreff", "Betreff", 280.0), ("Einordnung", "Einordnung", 120.0), ("Ergebnis", "Ergebnis", 170.0), ("Regel", "Regel", 200.0) })
-            _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
+        foreach (var (kopf, feld, breite, sort) in new[] { ("Postfach", "Postfach", 100.0, "Postfach"), ("Datum", "Datum", 120.0, "DatumWert"), ("Absender", "Absender", 200.0, "Absender"),
+                     ("Betreff", "Betreff", 300.0, "Betreff"), ("Einordnung", "Einordnung", 120.0, "Einordnung"), ("Ergebnis", "Ergebnis", 170.0, "Ergebnis"), ("Regel", "Regel", 180.0, "Regel") })
+            _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), SortMemberPath = sort, Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
+        VirtualizingPanel.SetVirtualizationMode(_tabelle, VirtualizationMode.Recycling);
         _tabelle.MouseDoubleClick += async (_, e) =>
         {
-            if (e.OriginalSource is FrameworkElement { DataContext: VorschauZeile z }) await AnsehenAsync(z);
+            if (e.OriginalSource is FrameworkElement { DataContext: MailZeile z }) await AnsehenAsync(z);
         };
         _tabelle.ContextMenu = new ContextMenu();   // ohne vorhandenes Menü löst WPF das Öffnen-Ereignis nicht aus
         _tabelle.ContextMenuOpening += (_, e) =>
         {
-            if (e.OriginalSource is FrameworkElement { DataContext: VorschauZeile z }) { _tabelle.SelectedItem = z; _tabelle.ContextMenu = Menue(z); }
+            if (e.OriginalSource is FrameworkElement { DataContext: MailZeile z }) { _tabelle.SelectedItem = z; _tabelle.ContextMenu = Menue(z); }
             else e.Handled = true;
         };
 
@@ -68,142 +94,144 @@ public sealed class UebersichtView : UserControl
         DockPanel.SetDock(oben, Dock.Top);
         d.Children.Add(oben); d.Children.Add(_tabelle);
         Content = d;
-        Action aktualisieren = Anzeigen;
-        Loaded += (_, _) => { s_geaendert += aktualisieren; Anzeigen(); };
-        Unloaded += (_, _) => s_geaendert -= aktualisieren;
-        Anzeigen();
+        Action status = StatusZeigen, bestand = () => _ = LadenAsync();
+        Loaded += (_, _) => { Abrufdienst.StatusGeaendert += status; Abrufdienst.BestandGeaendert += bestand; StatusZeigen(); _ = LadenAsync(); };
+        Unloaded += (_, _) => { Abrufdienst.StatusGeaendert -= status; Abrufdienst.BestandGeaendert -= bestand; };
     }
 
-    static int Anzahl() => Math.Clamp(App.Einstellungen.Ganzzahl("abruf.anzahl_mails"), 1, 2000);
-
-    void Anzeigen()
+    void StatusZeigen()
     {
-        Filtern();
-        _status.Text = s_status;
-        _start.IsEnabled = !s_laeuft && App.Konten.Alle().Any(k => k.Aktiv);
-        var aktive = App.Konten.Alle().Where(k => k.Aktiv).Select(k => k.Id).ToHashSet();
-        _weitere.IsEnabled = !s_laeuft && s_staende.Any(s => s.Value.Rest > 0 && aktive.Contains(s.Key));
-        _weitere.Visibility = s_staende.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _abrufen.Content = Abrufdienst.Laeuft ? "Abruf anhalten" : "Jetzt abrufen";
+        _abrufen.ToolTip = Abrufdienst.Laeuft ? "Hält das Einlesen an. Eingelesenes bleibt erhalten." : "Liest neue Mails aller eingeschalteten Postfächer ein. Das geschieht auch automatisch im eingestellten Abstand.";
+        _abrufen.IsEnabled = Abrufdienst.Laeuft || App.Konten.Alle().Any(k => k.Aktiv);
+        _status.Text = Abrufdienst.Status;
     }
 
-    void Filtern()
+    /// <summary>Lädt Bestand und Bewertung im Hintergrund (bei 10 000+ Mails spürbar) und zeigt sie dann an.</summary>
+    async Task LadenAsync()
     {
-        _tabelle.ItemsSource = (_filter.SelectedItem as string) switch
+        if (_laedt) { _nochmal = true; return; }
+        _laedt = true;
+        try
         {
-            "Nur Wichtiges" => s_zeilen.Where(z => z.Ergebnis == Klartext.Aktionen[Aktion.Vorlegen]).ToList(),
-            "Nur Papierkorb-Kandidaten" => s_zeilen.Where(z => z.Ergebnis.StartsWith(Klartext.Aktionen[Aktion.InPapierkorb], StringComparison.Ordinal) || z.Ergebnis.StartsWith("Papierkorb ab", StringComparison.Ordinal)).ToList(),
-            _ => s_zeilen,
-        };
-    }
-
-    /// <summary>Neuer Probelauf: leert die Liste. <paramref name="nurKonto"/> = nur dieses Postfach (Einzelabruf).</summary>
-    public async Task ProbelaufAsync(long? nurKonto)
-    {
-        if (s_laeuft) { UiHelfer.Info("Es läuft bereits ein Abruf. Bitte warte, bis er fertig ist, und starte dann erneut."); return; }
-        s_zeilen = [];
-        s_staende.Clear();
-        s_nurKonto = nurKonto;
-        await AbrufenAsync("Probelauf läuft …");
-    }
-
-    static async Task WeitereAsync()
-    {
-        if (s_laeuft || s_staende.Count == 0) return;
-        await AbrufenAsync("Weitere Mails werden geladen …");
-    }
-
-    /// <summary>Läuft unabhängig von der gerade gezeigten Seite weiter; jede sichtbare Übersicht wird danach aktualisiert.</summary>
-    static async Task AbrufenAsync(string meldung)
-    {
-        s_laeuft = true;
-        s_status = meldung;
-        s_geaendert?.Invoke();
-        try { s_status = await AusfuehrenAsync(); }
-        catch (Exception ex) { s_status = "Abruf abgebrochen: " + ex.Message; }
-        finally { s_laeuft = false; s_geaendert?.Invoke(); }
-    }
-
-    static async Task<string> AusfuehrenAsync()
-    {
-        var meldungen = new List<string>();
-        var regeln = App.Regeln.Alle();
-        var frist = App.Einstellungen.Ganzzahl("fristen.newsletter_tage");
-        var anzahl = Anzahl();
-        var jetzt = DateTimeOffset.Now;
-        var protokollieren = App.Einstellungen.Wahrheit("protokoll.aktiv");
-        long? lauf = protokollieren ? App.Protokoll.NeuerLauf(s_staende.Count == 0 ? "Probelauf" : "Probelauf (weitere)") : null;
-        var neu = new List<VorschauZeile>();
-        foreach (var k in App.Konten.Alle().Where(k => k.Aktiv && (s_nurKonto is null || k.Id == s_nurKonto)))
-        {
-            if (s_staende.TryGetValue(k.Id, out var alt) && alt.Rest == 0) continue;
-            var pw = Passwortschutz.Lesen(k.PasswortGeschuetzt);
-            if (pw is null) { meldungen.Add($"{k.Name}: kein Passwort gespeichert."); continue; }
-            var stand = s_staende.TryGetValue(k.Id, out var st) ? st : s_staende[k.Id] = new AbrufStand();
-            try
+            do
             {
-                var mails = await ImapDienst.LesenAsync(new ImapZugang(k.ImapServer, k.ImapPort, k.Ssl, k.Benutzer, pw), anzahl, stand);
-                foreach (var m in mails)
+                _nochmal = false;
+                var namen = App.Konten.Alle().ToDictionary(k => k.Id, k => k.Name);
+                _zeilen = await Task.Run(() =>
                 {
-                    var e = Regelwerk.Entscheiden(m.Kopf, regeln, jetzt, frist);
-                    if (protokollieren) App.Protokoll.Schreiben(lauf, k.Id, m.Kopf, e, vorschau: true);
-                    neu.Add(Zeile(k.Id, k.Name, m.Ordner, m.Uid, m.Kopf, e));
-                }
-                var spam = mails.Count(m => m.Kopf.ImSpamOrdner);
-                meldungen.Add($"{k.Name}: {mails.Count} Mails angesehen{(spam > 0 ? $", davon {spam} aus dem Spam-Ordner" : "")}; {Math.Max(0, stand.Rest)} ältere noch nicht geladen.");
-            }
-            catch (Exception ex) { meldungen.Add($"{k.Name}: {ex.Message}"); }
+                    var mails = App.Mails.Alle();
+                    var ent = Auswertung.Erstellen(mails);
+                    return mails.Zip(ent, (m, e) => new MailZeile(m, namen.GetValueOrDefault(m.KontoId) ?? "?", e)).ToList();
+                });
+                var fortschritt = App.Mails.Fortschritt();
+                var lokal = fortschritt.Values.Sum(x => x.Lokal);
+                var server = fortschritt.Values.Sum(x => x.Server);
+                _bestand.Text = server == 0 ? "" : lokal >= server
+                    ? $"Bestand: {lokal:N0} Mails eingelesen (vollständig)."
+                    : $"Bestand: {lokal:N0} von {server:N0} Mails eingelesen. Der Rest folgt automatisch, die neuesten Mails zuerst.";
+                Kacheln();
+                Filtern(positionHalten: true);
+            } while (_nochmal);
         }
-        s_zeilen = [.. s_zeilen, .. neu];
-        Bewerten();   // Korrekturen, die während des Abrufs gespeichert wurden, gelten auch für die neuen Zeilen
-        var wichtig = s_zeilen.Count(z => z.Ergebnis == Klartext.Aktionen[Aktion.Vorlegen]);
-        var weg = s_zeilen.Count(z => z.Ergebnis == Klartext.Aktionen[Aktion.InPapierkorb]);
-        return string.Join("\n", meldungen) + $"\nInsgesamt {s_zeilen.Count} Mails in der Liste: {wichtig} wichtig, {weg} würden jetzt in den Papierkorb verschoben. Es wurde nichts verändert.";
+        catch (Exception ex) { _status.Text = "Die Liste konnte nicht geladen werden: " + ex.Message; }
+        finally { _laedt = false; }
     }
 
-    static VorschauZeile Zeile(long kontoId, string postfach, string ordner, uint uid, MailKopf kopf, Entscheidung e)
+    /// <summary>Kacheln; der Schlüssel ist unabhängig vom Namen (eine Einordnung darf auch „Alle“ heißen).</summary>
+    IEnumerable<(string Schluessel, string Name, Func<MailZeile, bool> Passt, string Hilfe)> Filter()
     {
-        var ergebnis = e.Aktion == Aktion.Abwarten && e.FaelligAm is { } f ? $"Papierkorb ab {f:dd.MM.yyyy}" : Klartext.Aktionen[e.Aktion];
-        var einordnung = e.Einordnung.Kategorie == Kategorie.Normal ? "Normal" : Klartext.Kategorien[e.Einordnung.Kategorie].Split(" – ")[0];
-        return new VorschauZeile(kontoId, postfach, ordner, uid, kopf, einordnung, ergebnis, e.Einordnung.Regel?.Name ?? "");
+        yield return ("alle", "Alle", _ => true, "Alle eingelesenen Mails.");
+        yield return ("wichtig", "Wichtig offen", z => z.OffenWichtig, "Mails, die dir vorgelegt werden und die du noch nicht als erledigt markiert hast.");
+        foreach (var k in _kategorien)
+        {
+            var id = k.Id;
+            yield return ($"k{id}", k.Name, z => z.E.Einordnung.Kategorie.Id == id && !z.M.Papierkorb, k.Anzeige);
+        }
+        yield return ("ohne", "Ohne Einordnung", z => z.E.Einordnung.Kategorie.Id == 0 && !z.M.Papierkorb, "Mails, auf die keine Regel passt. Hier lohnt es sich, per Rechtsklick Regeln anzulegen.");
+        yield return ("weg", "Wird aufgeräumt", z => z.E.Aktion == Aktion.InPapierkorb, "Mails, die beim Ausführen in den Multinado-Papierkorb kommen (nur bei Postfächern, die nicht auf „Nur Vorschau“ stehen).");
+        yield return ("korb", "Im Papierkorb", z => z.M.Papierkorb, "Mails im Multinado-Papierkorb auf dem Server.");
     }
 
-    /// <summary>Nach einer Korrektur alle Zeilen mit den aktuellen Regeln neu bewerten (ohne neuen Abruf).</summary>
-    void NeuBewerten()
+    List<Kategorie> _kategorien = [];
+
+    void Kacheln()
     {
-        Bewerten();
-        Filtern();
+        _kategorien = App.Kategorien.Alle();
+        _kacheln.Children.Clear();
+        foreach (var (schluessel, name, passt, hilfe) in Filter())
+        {
+            var n = _zeilen.Count(passt);
+            var b = UiHelfer.Knopf($"{MailAnsicht.Maskiert(name)}  {n:N0}", (_, _) => { _filter = schluessel; Kacheln(); Filtern(); }, sekundaer: schluessel != _filter);
+            b.ToolTip = hilfe;
+            b.Margin = new Thickness(0, 0, 6, 6);
+            _kacheln.Children.Add(b);
+        }
     }
 
-    static void Bewerten()
+    /// <summary>Wendet Kachel, Suche und Postfach an. <paramref name="positionHalten"/>: Sortierung und Scrollstand bleiben (Aktualisierung im Hintergrund).</summary>
+    void Filtern(bool positionHalten = false)
     {
-        var regeln = App.Regeln.Alle();
-        var frist = App.Einstellungen.Ganzzahl("fristen.newsletter_tage");
-        var jetzt = DateTimeOffset.Now;
-        s_zeilen = s_zeilen.Select(z => Zeile(z.KontoId, z.Postfach, z.Ordner, z.Uid, z.Kopf, Regelwerk.Entscheiden(z.Kopf, regeln, jetzt, frist))).ToList();
+        var passt = Filter().FirstOrDefault(f => f.Schluessel == _filter).Passt ?? (_ => true);
+        var konto = _postfach.SelectedItem as string ?? Alle;
+        var suche = _suche.Text.Trim();
+        var gewaehlt = (_tabelle.SelectedItem as MailZeile)?.M.Id;
+        var liste = _zeilen.Where(z => passt(z) && (konto == Alle || z.Postfach == konto)
+            && (suche.Length == 0 || z.Absender.Contains(suche, StringComparison.OrdinalIgnoreCase) || z.Betreff.Contains(suche, StringComparison.OrdinalIgnoreCase))).ToList();
+        var sortierung = _tabelle.Items.SortDescriptions.ToList();
+        var richtung = _tabelle.Columns.Select(c => c.SortDirection).ToList();
+        var rolle = UiHelfer.Kind<ScrollViewer>(_tabelle);
+        var offset = rolle?.VerticalOffset ?? 0;
+        _tabelle.ItemsSource = liste;
+        foreach (var sd in sortierung) _tabelle.Items.SortDescriptions.Add(sd);
+        for (var i = 0; i < richtung.Count; i++) _tabelle.Columns[i].SortDirection = richtung[i];
+        if (gewaehlt is { } id && liste.FirstOrDefault(z => z.M.Id == id) is { } w) _tabelle.SelectedItem = w;
+        if (positionHalten) rolle?.ScrollToVerticalOffset(offset);
+        else rolle?.ScrollToTop();
+        if (_zeilen.Count == 0 && App.Konten.Alle().Any(k => k.Aktiv) && !Abrufdienst.Laeuft && Abrufdienst.Status.Length == 0)
+            _status.Text = "Noch keine Mails eingelesen. Klicke auf „Jetzt abrufen“.";
     }
 
-    ContextMenu Menue(VorschauZeile z)
+    ContextMenu Menue(MailZeile z)
     {
         var menue = new ContextMenu();
         var ansehen = new MenuItem { Header = "Mail ansehen", FontWeight = FontWeights.SemiBold };
         ansehen.Click += async (_, _) => await AnsehenAsync(z);
         menue.Items.Add(ansehen);
+        if (z.E.Aktion == Aktion.Vorlegen)
+        {
+            var erledigt = new MenuItem { Header = z.M.Erledigt ? "Wieder als offen vorlegen" : "Als erledigt markieren" };
+            erledigt.Click += (_, _) => { App.Mails.ErledigtSetzen(z.M.Id, !z.M.Erledigt); _ = LadenAsync(); };
+            menue.Items.Add(erledigt);
+        }
         menue.Items.Add(new Separator());
-        if (z.Kopf.Absender.Length > 0)
-            menue.Items.Add(Untermenue($"Absender {MailAnsicht.Maskiert(z.Kopf.Absender)} künftig als", k => Korrigieren(new Bedingung(Feld.Absender, Vergleich.Gleich, [z.Kopf.Absender]), $"Absender {z.Kopf.Absender}", k)));
+        var a = z.M.Kopf.Absender;
+        var dom = z.M.Kopf.AbsenderDomain;
+        if (a.Length > 0)
+            menue.Items.Add(Untermenue($"Absender {MailAnsicht.Maskiert(a)} künftig als", k => Korrigieren(new Bedingung(Feld.Absender, Vergleich.Gleich, [a]), $"Absender {a}", k)));
         // Keine Domain-Regel für Freemail-Anbieter: sie träfe alle Absender dort, nicht nur diesen
-        if (z.Kopf.AbsenderDomain.Length > 0 && !MailAnsicht.Freemail.Contains(z.Kopf.AbsenderDomain))
-            menue.Items.Add(Untermenue($"Domain {MailAnsicht.Maskiert(z.Kopf.AbsenderDomain)} künftig als", k => Korrigieren(new Bedingung(Feld.AbsenderDomain, Vergleich.EndetMit, [z.Kopf.AbsenderDomain]), $"Domain {z.Kopf.AbsenderDomain}", k)));
+        if (dom.Length > 0 && !MailAnsicht.Freemail.Contains(dom))
+            menue.Items.Add(Untermenue($"Domain {MailAnsicht.Maskiert(dom)} künftig als", k => Korrigieren(new Bedingung(Feld.AbsenderDomain, Vergleich.EndetMit, [dom]), $"Domain {dom}", k)));
+        if (a.Length > 0)
+        {
+            var regel = new MenuItem { Header = "Eigene Regel aus dieser Mail anlegen …" };
+            regel.Click += (_, _) =>
+            {
+                var vorlage = new Regel(0, $"Absender {a}", [new Bedingung(Feld.Absender, Vergleich.Gleich, [a])], Kategorie.Normal);
+                if (RegelnView.Bearbeiten(vorlage) is { } id) { App.Regeln.HinterSchutzregelnEinreihen(id); _ = LadenAsync(); }
+            };
+            menue.Items.Add(regel);
+        }
         return menue;
     }
 
     static MenuItem Untermenue(string titel, Action<Kategorie> aktion)
     {
         var m = new MenuItem { Header = titel };
-        foreach (var (k, text) in Klartext.Kategorien.Where(x => x.Key != Kategorie.Normal))
+        foreach (var k in App.Kategorien.Alle())
         {
             var kat = k;
-            var eintrag = new MenuItem { Header = text };
+            var eintrag = new MenuItem { Header = MailAnsicht.Maskiert(k.Anzeige) };
             eintrag.Click += (_, _) => aktion(kat);
             m.Items.Add(eintrag);
         }
@@ -216,37 +244,33 @@ public sealed class UebersichtView : UserControl
     /// </summary>
     void Korrigieren(Bedingung b, string beschreibung, Kategorie kategorie)
     {
-        var regeln = App.Regeln.Alle();
-        var vorhanden = regeln.FirstOrDefault(r => r.Bedingungen.Count == 1 && r.Bedingungen[0].Feld == b.Feld && r.Bedingungen[0].Vergleich == b.Vergleich
+        var vorhanden = App.Regeln.Alle().FirstOrDefault(r => r.Bedingungen.Count == 1 && r.Bedingungen[0].Feld == b.Feld && r.Bedingungen[0].Vergleich == b.Vergleich
             && r.Bedingungen[0].Werte.Count == 1 && string.Equals(r.Bedingungen[0].Werte[0], b.Werte[0], StringComparison.OrdinalIgnoreCase));
-        var name = $"{beschreibung}: {Klartext.Kategorien[kategorie].Split(" – ")[0]}";
+        var name = $"{beschreibung}: {kategorie.Name}";
         var id = App.Regeln.Speichern(vorhanden is not null ? vorhanden with { Name = name, Kategorie = kategorie, Aktiv = true } : new Regel(0, name, [b], kategorie));
         App.Regeln.HinterSchutzregelnEinreihen(id);
-        NeuBewerten();
-        s_status = $"Regel „{name}“ gespeichert und oben in die Regelliste eingefügt (direkt hinter den Schutzregeln). Die Liste wurde neu bewertet.";
-        _status.Text = s_status;
+        _status.Text = $"Regel „{name}“ gespeichert und oben in die Regelliste eingefügt (direkt hinter den Schutzregeln). Die Liste wurde neu bewertet.";
+        _ = LadenAsync();
     }
 
     static bool s_oeffnet;
 
-    static async Task AnsehenAsync(VorschauZeile z)
+    static async Task AnsehenAsync(MailZeile z)
     {
         if (s_oeffnet) return;   // mehrfacher Doppelklick öffnet nicht mehrere Fenster
         s_oeffnet = true;
         var cursor = System.Windows.Input.Mouse.OverrideCursor;
         System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
-        try { await AnsehenInternAsync(z); }
+        try
+        {
+            var k = App.Konten.Alle().FirstOrDefault(x => x.Id == z.M.KontoId);
+            var pw = k is null ? null : Passwortschutz.Lesen(k.PasswortGeschuetzt);
+            if (k is null || pw is null) { UiHelfer.Fehler("Das Postfach dieser Mail ist nicht mehr eingerichtet oder hat kein Passwort."); return; }
+            MailInhalt inhalt;
+            try { inhalt = await ImapDienst.InhaltLesenAsync(new ImapZugang(k.ImapServer, k.ImapPort, k.Ssl, k.Benutzer, pw), z.M.Ordner, z.M.Uid); }
+            catch (Exception ex) { UiHelfer.Fehler("Die Mail konnte nicht geladen werden. Vielleicht wurde sie inzwischen auf dem Server verschoben oder gelöscht.\n\n" + ImapDienst.Fehlertext(ex)); return; }
+            MailAnsicht.Zeigen(inhalt, z.Einordnung, z.Regel);
+        }
         finally { s_oeffnet = false; System.Windows.Input.Mouse.OverrideCursor = cursor; }
-    }
-
-    static async Task AnsehenInternAsync(VorschauZeile z)
-    {
-        var k = App.Konten.Alle().FirstOrDefault(x => x.Id == z.KontoId);
-        var pw = k is null ? null : Passwortschutz.Lesen(k.PasswortGeschuetzt);
-        if (k is null || pw is null) { UiHelfer.Fehler("Das Postfach dieser Mail ist nicht mehr eingerichtet oder hat kein Passwort."); return; }
-        MailInhalt inhalt;
-        try { inhalt = await ImapDienst.InhaltLesenAsync(new ImapZugang(k.ImapServer, k.ImapPort, k.Ssl, k.Benutzer, pw), z.Ordner, z.Uid); }
-        catch (Exception ex) { UiHelfer.Fehler("Die Mail konnte nicht geladen werden: " + ex.Message); return; }
-        MailAnsicht.Zeigen(inhalt, z.Einordnung, z.Regel);
     }
 }

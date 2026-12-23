@@ -15,24 +15,24 @@ public sealed class PostfaecherView : UserControl
     {
         var oben = new StackPanel();
         oben.Children.Add(UiHelfer.Titel("Postfächer"));
-        oben.Children.Add(UiHelfer.Hinweis("Hier legst du die E-Mail-Konten an, die Multinado sichten soll. Passwörter werden verschlüsselt nur auf diesem PC gespeichert. Doppelklick auf ein Postfach startet den Probelauf nur für dieses Postfach; Rechtsklick zeigt alle Möglichkeiten."));
+        oben.Children.Add(UiHelfer.Hinweis("Hier legst du die E-Mail-Konten an, die Multinado sichten soll. Passwörter werden verschlüsselt nur auf diesem PC gespeichert. Doppelklick auf ein Postfach ruft nur dieses Postfach ab; Rechtsklick zeigt alle Möglichkeiten. Die Spalte „Eingelesen“ zeigt, wie weit Multinado den Bestand schon kennt."));
         oben.Children.Add(UiHelfer.Leiste(
             UiHelfer.Knopf("Neues Postfach …", (_, _) => Bearbeiten(new Konto())),
-            UiHelfer.Knopf("Abrufen", async (_, _) => { if (_tabelle.SelectedItem is Konto k) await AbrufenAsync(k); }, true),
-            UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is Konto k) Bearbeiten(k); }, true),
+            UiHelfer.Knopf("Abrufen", async (_, _) => { if (_tabelle.SelectedItem is KontoZeile { K: var k }) await AbrufenAsync(k); }, true),
+            UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is KontoZeile { K: var k }) Bearbeiten(k); }, true),
             UiHelfer.Knopf("Löschen", (_, _) => Loeschen(), true)));
-        foreach (var (kopf, feld, breite) in new[] { ("Name", "Name", 160.0), ("E-Mail-Adresse", "Adresse", 220.0), ("IMAP-Server", "ImapServer", 200.0) })
+        foreach (var (kopf, feld, breite) in new[] { ("Name", "K.Name", 160.0), ("E-Mail-Adresse", "K.Adresse", 220.0), ("IMAP-Server", "K.ImapServer", 180.0), ("Eingelesen", "Eingelesen", 150.0), ("Letzter Abruf", "LetzterAbruf", 130.0) })
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
-        _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Aktiv", Binding = new Binding("Aktiv") { Mode = BindingMode.OneWay }, Width = new DataGridLength(70) });
-        _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Nur Vorschau", Binding = new Binding("Vorschau") { Mode = BindingMode.OneWay }, Width = new DataGridLength(110) });
-        _tabelle.MouseDoubleClick += async (_, e) => { if (e.OriginalSource is FrameworkElement { DataContext: Konto k }) await AbrufenAsync(k); };
+        _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Aktiv", Binding = new Binding("K.Aktiv") { Mode = BindingMode.OneWay }, Width = new DataGridLength(70) });
+        _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Nur Vorschau", Binding = new Binding("K.Vorschau") { Mode = BindingMode.OneWay }, Width = new DataGridLength(110) });
+        _tabelle.MouseDoubleClick += async (_, e) => { if (e.OriginalSource is FrameworkElement { DataContext: KontoZeile { K: var k } }) await AbrufenAsync(k); };
         _tabelle.ContextMenu = new ContextMenu();   // ohne vorhandenes Menü löst WPF das Öffnen-Ereignis nicht aus
         _tabelle.ContextMenuOpening += (_, e) =>
         {
-            if (e.OriginalSource is not FrameworkElement { DataContext: Konto k }) { e.Handled = true; return; }
-            _tabelle.SelectedItem = k;
+            if (e.OriginalSource is not FrameworkElement { DataContext: KontoZeile { K: var k } }) { e.Handled = true; return; }
+            _tabelle.SelectedItem = (e.OriginalSource as FrameworkElement)?.DataContext;
             var m = new ContextMenu();
-            var abrufen = new MenuItem { Header = "Abrufen (Probelauf nur für dieses Postfach)", FontWeight = FontWeights.SemiBold };
+            var abrufen = new MenuItem { Header = "Nur dieses Postfach abrufen", FontWeight = FontWeights.SemiBold };
             abrufen.Click += async (_, _) => await AbrufenAsync(k);
             var bearbeiten = new MenuItem { Header = "Bearbeiten …" };
             bearbeiten.Click += (_, _) => Bearbeiten(k);
@@ -48,21 +48,25 @@ public sealed class PostfaecherView : UserControl
         Laden();
     }
 
-    void Laden() => _tabelle.ItemsSource = App.Konten.Alle();
+    void Laden()
+    {
+        var f = App.Mails.Fortschritt();
+        _tabelle.ItemsSource = App.Konten.Alle().Select(k => new KontoZeile(k, f.GetValueOrDefault(k.Id))).ToList();
+    }
 
-    /// <summary>Einzelabruf: wechselt zur Übersicht und startet dort einen Probelauf nur für dieses Postfach.</summary>
+    /// <summary>Einzelabruf: wechselt zur Übersicht und startet dort den Abruf nur für dieses Postfach.</summary>
     static async Task AbrufenAsync(Konto k)
     {
         if (!k.Aktiv) { UiHelfer.Info($"Das Postfach „{k.Name}“ ist ausgeschaltet. Schalte unter „Bearbeiten“ den Haken „Postfach sichten“ ein, um es abzurufen."); return; }
         if (App.Hauptfenster is not MainWindow mw) return;
         mw.Anzeigen("Übersicht");
-        if (mw.AktuelleSeite is UebersichtView u) await u.ProbelaufAsync(k.Id);
+        if (!await Abrufdienst.StartenAsync(k.Id)) UiHelfer.Info("Es läuft bereits ein Abruf. Den Fortschritt siehst du auf der Übersicht. Starte den Abruf danach erneut.");
     }
 
     void Loeschen()
     {
-        if (_tabelle.SelectedItem is not Konto k) return;
-        if (!UiHelfer.Frage($"Postfach „{k.Name}“ aus Multinado entfernen?\n\nDas Postfach beim Anbieter und die Mails darin bleiben unverändert. Nur die Einstellungen in Multinado werden gelöscht.")) return;
+        if (_tabelle.SelectedItem is not KontoZeile { K: var k }) return;
+        if (!UiHelfer.Frage($"Postfach „{k.Name}“ aus Multinado entfernen?\n\nDas Postfach beim Anbieter und die Mails darin bleiben unverändert. Gelöscht werden nur die Einstellungen in Multinado und der eingelesene Bestand dieses Postfachs.")) return;
         App.Konten.Loeschen(k.Id);
         Laden();
     }
@@ -131,7 +135,17 @@ public sealed class PostfaecherView : UserControl
         }, true);
         var speichern = UiHelfer.Knopf("Speichern", (_, _) =>
         {
-            try { App.Konten.Speichern(Zusammenbauen()); fenster!.DialogResult = true; }
+            try
+            {
+                var neu = Zusammenbauen();
+                var anderesPostfach = k.Id != 0 && (!string.Equals(neu.ImapServer.Trim(), k.ImapServer, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(neu.Benutzer.Trim(), k.Benutzer, StringComparison.OrdinalIgnoreCase) || neu.ImapPort != k.ImapPort);
+                if (anderesPostfach && Abrufdienst.Laeuft) { ergebnis.Text = "Gerade läuft ein Abruf. Bitte warte, bis er fertig ist, oder halte ihn auf der Übersicht an, und speichere dann."; return; }
+                App.Konten.Speichern(neu);
+                // anderer Server oder Benutzer = anderes Postfach: eingelesenen Bestand verwerfen, er wird neu eingelesen
+                if (anderesPostfach) App.Mails.KontoVergessen(k.Id);
+                fenster!.DialogResult = true;
+            }
             catch (Exception ex) when (ex is ArgumentException or System.Security.Cryptography.CryptographicException) { ergebnis.Text = ex.Message; ergebnis.Foreground = UiHelfer.Pinsel("Fehler"); }
         });
         p.Children.Add(UiHelfer.Leiste(speichern, testen, UiHelfer.Knopf("Abbrechen", (_, _) => fenster!.DialogResult = false, true)));
@@ -139,6 +153,13 @@ public sealed class PostfaecherView : UserControl
         fenster = UiHelfer.Dialog(k.Id == 0 ? "Neues Postfach" : "Postfach bearbeiten", UiHelfer.Rollbar(p), 640, 640, hilfeThema: T);
         if (fenster.ShowDialog() == true) Laden();
     }
+}
+
+/// <summary>Postfach in Anzeigeform mit Einlesestand.</summary>
+public sealed record KontoZeile(Konto K, (int Lokal, int Server) Stand)
+{
+    public string Eingelesen => Stand.Server == 0 ? "" : $"{Stand.Lokal:N0} von {Stand.Server:N0}";
+    public string LetzterAbruf => K.LetzterAbruf?.LocalDateTime.ToString("dd.MM.yyyy HH:mm") ?? "";
 }
 
 /// <summary>Bekannte Anbieter: IMAP-Server aus der Domain der Adresse ableiten.</summary>

@@ -7,12 +7,12 @@ using Multinado.Domain;
 namespace Multinado.App.Views;
 
 /// <summary>Regel in Anzeigeform für die Tabelle.</summary>
-public sealed record RegelZeile(Regel Regel, int StandardFrist)
+public sealed record RegelZeile(Regel Regel)
 {
     public string Name => Regel.Name;
     public string Bedingung => string.Join("  UND  ", Regel.Bedingungen.Select(Beschreiben));
-    public string Einordnung => Klartext.Kategorien[Regel.Kategorie];
-    public string Frist => Regel.Kategorie != Kategorie.Newsletter ? "" : Regel.FristTage is { } t ? $"{t} Tage" : $"{StandardFrist} Tage (Standard)";
+    public string Einordnung => Regel.Kategorie.Id == 0 ? "(Einordnung fehlt)" : Regel.Kategorie.Anzeige;
+    public string Frist => Regel.Kategorie.Behandlung != Behandlung.NachFrist ? "" : Regel.FristTage is { } t ? $"{t} Tage (eigene)" : $"{Regel.Kategorie.FristTage ?? 0} Tage (aus Einordnung)";
     public bool Aktiv => Regel.Aktiv;
     public int Reihenfolge => Regel.Reihenfolge;
 
@@ -37,8 +37,9 @@ public sealed class RegelnView : UserControl
         oben.Children.Add(UiHelfer.Titel("Regeln"));
         oben.Children.Add(UiHelfer.Hinweis("Regeln legen fest, wie Multinado Mails einordnet. Die Liste wird von oben nach unten geprüft: Die erste passende Regel entscheidet. Die Spalte „Reihenfolge“ bestimmt den Platz; kleinere Zahlen stehen weiter oben."));
         oben.Children.Add(UiHelfer.Leiste(
-            UiHelfer.Knopf("Neue Regel …", (_, _) => Bearbeiten(null)),
-            UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Bearbeiten(z.Regel); }, true),
+            UiHelfer.Knopf("Neue Regel …", (_, _) => Oeffnen(null)),
+            UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Oeffnen(z.Regel); }, true),
+            UiHelfer.Knopf("Einordnungen …", (_, _) => (App.Hauptfenster as MainWindow)?.Anzeigen("Einordnungen"), true),
             UiHelfer.Knopf("Löschen", (_, _) => Loeschen(), true),
             _alle));
         _alle.ToolTip = "Schaltet alle Regeln auf einmal ein oder aus. Einzelne Regeln schaltest du mit dem Haken in der Spalte „Aktiv“.";
@@ -54,7 +55,7 @@ public sealed class RegelnView : UserControl
         _tabelle.Columns.Add(new DataGridTextColumn { Header = "Reihenfolge", Binding = new Binding("Reihenfolge"), Width = new DataGridLength(95), CanUserSort = false });
         foreach (var (kopf, feld, breite) in new[] { ("Name", "Name", 220.0), ("Wenn …", "Bedingung", 330.0), ("… dann", "Einordnung", 260.0), ("Frist", "Frist", 120.0) })
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60, CanUserSort = false });
-        _tabelle.MouseDoubleClick += (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Bearbeiten(z.Regel); };
+        _tabelle.MouseDoubleClick += (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Oeffnen(z.Regel); };
         var d = new DockPanel();
         DockPanel.SetDock(oben, Dock.Top);
         d.Children.Add(oben); d.Children.Add(_tabelle);
@@ -65,8 +66,7 @@ public sealed class RegelnView : UserControl
     void Laden(long? markieren = null)
     {
         var regeln = App.Regeln.Alle();
-        var standard = App.Einstellungen.Ganzzahl("fristen.newsletter_tage");
-        var zeilen = regeln.Select(r => new RegelZeile(r, standard)).ToList();
+        var zeilen = regeln.Select(r => new RegelZeile(r)).ToList();
         _tabelle.ItemsSource = zeilen;
         if (markieren is { } id && zeilen.FirstOrDefault(z => z.Regel.Id == id) is { } m) { _tabelle.SelectedItem = m; _tabelle.ScrollIntoView(m); }
         _alleAn = regeln.Count > 0 && regeln.All(r => r.Aktiv);
@@ -90,12 +90,21 @@ public sealed class RegelnView : UserControl
         Laden();
     }
 
-    void Bearbeiten(Regel? r)
+    void Oeffnen(Regel? r)
     {
-        r ??= new Regel(0, "", Feld.Betreff, Vergleich.Enthaelt, [], Kategorie.Wichtig, null, (App.Regeln.Alle().Select(x => x.Reihenfolge).DefaultIfEmpty(0).Max() / 10 + 1) * 10);
+        if (Bearbeiten(r ?? new Regel(0, "", Feld.Betreff, Vergleich.Enthaelt, [], Kategorie.Normal)) is { } id) Laden(id);
+    }
+
+    /// <summary>Bearbeitungsdialog (auch aus der Übersicht). Gibt die Id der gespeicherten Regel zurück oder null bei Abbruch.</summary>
+    public static long? Bearbeiten(Regel r)
+    {
+        if (r.Id == 0 && r.Reihenfolge == 0) r = r with { Reihenfolge = (App.Regeln.Alle().Select(x => x.Reihenfolge).DefaultIfEmpty(0).Max() / 10 + 1) * 10 };
+        var kategorien = App.Kategorien.Alle();
+        if (r.Kategorie.Id == 0 && kategorien.Count > 0) r = r with { Kategorie = kategorien.FirstOrDefault(k => k.Id == Kategorie.Wichtig.Id) ?? kategorien[0] };
         const string T = "Regel bearbeiten";
         var name = new TextBox { Text = r.Name };
-        var kategorie = UiHelfer.Auswahl(Klartext.Kategorien.Where(k => k.Key != Kategorie.Normal).Select(k => k.Value), Klartext.Kategorien[r.Kategorie]);
+        var kategorie = new ComboBox { ItemsSource = kategorien, DisplayMemberPath = nameof(Kategorie.Anzeige), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 220,
+            SelectedItem = kategorien.FirstOrDefault(k => k.Id == r.Kategorie.Id) };
         var frist = new TextBox { Text = r.FristTage?.ToString() ?? "", Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
         var reihenfolge = new TextBox { Text = r.Reihenfolge.ToString(), Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
         var aktiv = new CheckBox { Content = "Regel ist eingeschaltet", IsChecked = r.Aktiv };
@@ -148,7 +157,7 @@ public sealed class RegelnView : UserControl
         var hinzu = UiHelfer.Knopf("Bedingung hinzufügen", (_, _) => Hinzufuegen(new Bedingung(Feld.Betreff, Vergleich.Enthaelt, [])), true);
         hinzu.ToolTip = HilfeTexte.Feld(T, "Bedingungen");
 
-        void FristSichtbarkeit() => frist.IsEnabled = Klartext.Zurueck(Klartext.Kategorien, kategorie.SelectedItem as string ?? "") == Kategorie.Newsletter;
+        void FristSichtbarkeit() => frist.IsEnabled = (kategorie.SelectedItem as Kategorie)?.Behandlung == Behandlung.NachFrist;
         kategorie.SelectionChanged += (_, _) => FristSichtbarkeit();
         FristSichtbarkeit();
 
@@ -185,7 +194,8 @@ public sealed class RegelnView : UserControl
                         return new Bedingung(f, Klartext.Zurueck(Klartext.Vergleiche, b.Vergleich.SelectedItem as string ?? ""),
                             f == Feld.AbmeldeLink ? [] : Data.RegelnRepository.Werte(b.Werte.Text));
                     }).ToList();
-                    var neu = new Regel(r.Id, name.Text, liste, Klartext.Zurueck(Klartext.Kategorien, kategorie.SelectedItem as string ?? ""), fristTage, reihe, aktiv.IsChecked == true);
+                    var kat = kategorie.SelectedItem as Kategorie ?? throw new ArgumentException("Bitte eine Einordnung wählen.");
+                    var neu = new Regel(r.Id, name.Text, liste, kat, fristTage, reihe, aktiv.IsChecked == true);
                     gespeichert = App.Regeln.Speichern(neu);
                     fenster!.DialogResult = true;
                 }
@@ -194,6 +204,6 @@ public sealed class RegelnView : UserControl
             UiHelfer.Knopf("Abbrechen", (_, _) => fenster!.DialogResult = false, true)));
         p.Children.Add(fehler);
         fenster = UiHelfer.Dialog(r.Id == 0 ? "Neue Regel" : "Regel bearbeiten", UiHelfer.Rollbar(p), 720, 820, hilfeThema: T);
-        if (fenster.ShowDialog() == true) Laden(gespeichert);
+        return fenster.ShowDialog() == true ? gespeichert : null;
     }
 }

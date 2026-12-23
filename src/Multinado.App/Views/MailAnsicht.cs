@@ -64,7 +64,7 @@ internal static class MailAnsicht
             {
                 web = new WebView2();
                 flaeche.Child = web;
-                var ordner = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Produkt.Name, "webview2");
+                var ordner = Path.Combine(App.Bootstrap.DatenWurzel, "webview2");
                 var umgebung = await CoreWebView2Environment.CreateAsync(null, ordner);
                 await web.EnsureCoreWebView2Async(umgebung);
                 var core = web.CoreWebView2;

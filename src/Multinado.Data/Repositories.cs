@@ -19,6 +19,7 @@ public sealed class Konto
     public bool Aktiv { get; set; } = true;
     public bool Vorschau { get; set; } = true;
     public string PapierkorbOrdner { get; set; } = "Multinado-Papierkorb";
+    public DateTimeOffset? LetzterAbruf { get; set; }
 }
 
 public sealed record ProtokollEintrag(long Id, string Zeit, long? KontoId, string Absender, string Betreff, string? Datum, string Kategorie, string Aktion, string? RegelName, bool Vorschau);
@@ -86,7 +87,7 @@ public sealed class EinstellungenRepository(Datenbank db)
 
 public sealed class KontenRepository(Datenbank db)
 {
-    const string Spalten = "id, name, adresse, imap_server, imap_port, ssl, benutzer, passwort_geschuetzt, aktiv, vorschau, papierkorb_ordner";
+    const string Spalten = "id, name, adresse, imap_server, imap_port, ssl, benutzer, passwort_geschuetzt, aktiv, vorschau, papierkorb_ordner, letzter_abruf";
 
     public List<Konto> Alle()
     {
@@ -100,6 +101,7 @@ public sealed class KontenRepository(Datenbank db)
                 Id = r.GetInt64(0), Name = r.GetString(1), Adresse = r.GetString(2), ImapServer = r.GetString(3), ImapPort = r.GetInt32(4),
                 Ssl = r.GetInt64(5) == 1, Benutzer = r.GetString(6), PasswortGeschuetzt = r.IsDBNull(7) ? null : (byte[])r[7],
                 Aktiv = r.GetInt64(8) == 1, Vorschau = r.GetInt64(9) == 1, PapierkorbOrdner = r.GetString(10),
+                LetzterAbruf = r.IsDBNull(11) ? null : MailRepository.ZeitLesen(r.GetString(11)),
             });
         return l;
     }
@@ -135,6 +137,13 @@ public sealed class KontenRepository(Datenbank db)
         using var cmd = c.Befehl("DELETE FROM konto WHERE id = $id", ("$id", id));
         cmd.ExecuteNonQuery();
     }
+
+    public void AbrufVermerken(long id, DateTimeOffset zeit)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("UPDATE konto SET letzter_abruf = $z WHERE id = $id", ("$z", MailRepository.Zeit(zeit)), ("$id", id));
+        cmd.ExecuteNonQuery();
+    }
 }
 
 public sealed class RegelnRepository(Datenbank db)
@@ -150,12 +159,14 @@ public sealed class RegelnRepository(Datenbank db)
                 if (!bedingungen.TryGetValue(r.GetInt64(0), out var l)) bedingungen[r.GetInt64(0)] = l = [];
                 l.Add(new Bedingung(Enum.Parse<Feld>(r.GetString(1)), Enum.Parse<Vergleich>(r.GetString(2)), Werte(r.GetString(3))));
             }
+        var kategorien = KategorienRepository.Lesen(c).ToDictionary(k => k.Id);
         var regeln = new List<Regel>();
-        using (var cmd = c.Befehl("SELECT id, name, kategorie, frist_tage, reihenfolge, aktiv FROM regel ORDER BY reihenfolge, id"))
+        using (var cmd = c.Befehl("SELECT id, name, kategorie_id, frist_tage, reihenfolge, aktiv FROM regel ORDER BY reihenfolge, id"))
         using (var r = cmd.ExecuteReader())
             while (r.Read())
                 regeln.Add(new Regel(r.GetInt64(0), r.GetString(1), bedingungen.GetValueOrDefault(r.GetInt64(0)) ?? [],
-                    Enum.Parse<Kategorie>(r.GetString(2)), r.IsDBNull(3) ? null : r.GetInt32(3), r.GetInt32(4), r.GetInt64(5) == 1));
+                    r.IsDBNull(2) ? Kategorie.Normal : kategorien.GetValueOrDefault(r.GetInt64(2)) ?? Kategorie.Normal,
+                    r.IsDBNull(3) ? null : r.GetInt32(3), r.GetInt32(4), r.GetInt64(5) == 1));
         return regeln;
     }
 
@@ -170,21 +181,22 @@ public sealed class RegelnRepository(Datenbank db)
             if (!r.Bedingungen[i].OhneWerte && r.Bedingungen[i].Werte.Count == 0)
                 throw new ArgumentException($"Bedingung {i + 1}: bitte mindestens einen Suchbegriff eingeben.");
         if (r.FristTage is < 0) throw new ArgumentException("Die Frist darf nicht negativ sein.");
+        if (r.Kategorie.Id <= 0) throw new ArgumentException("Bitte eine Einordnung wählen.");
         using var c = db.Oeffnen();
         using var t = c.BeginTransaction();
         var p = new (string, object?)[]
         {
-            ("$n", r.Name.Trim()), ("$k", r.Kategorie.ToString()), ("$t", r.FristTage), ("$r", r.Reihenfolge), ("$a", r.Aktiv ? 1 : 0), ("$id", r.Id),
+            ("$n", r.Name.Trim()), ("$k", r.Kategorie.Id), ("$t", r.FristTage), ("$r", r.Reihenfolge), ("$a", r.Aktiv ? 1 : 0), ("$id", r.Id),
         };
         long id = r.Id;
         if (id == 0)
         {
-            using var cmd = c.Befehl("INSERT INTO regel (name, kategorie, frist_tage, reihenfolge, aktiv) VALUES ($n,$k,$t,$r,$a); SELECT last_insert_rowid();", p);
+            using var cmd = c.Befehl("INSERT INTO regel (name, kategorie_id, frist_tage, reihenfolge, aktiv) VALUES ($n,$k,$t,$r,$a); SELECT last_insert_rowid();", p);
             id = Convert.ToInt64(cmd.ExecuteScalar());
         }
         else
         {
-            using (var cmd = c.Befehl("UPDATE regel SET name=$n, kategorie=$k, frist_tage=$t, reihenfolge=$r, aktiv=$a WHERE id=$id", p))
+            using (var cmd = c.Befehl("UPDATE regel SET name=$n, kategorie_id=$k, frist_tage=$t, reihenfolge=$r, aktiv=$a WHERE id=$id", p))
                 cmd.ExecuteNonQuery();
             using (var cmd = c.Befehl("DELETE FROM regel_bedingung WHERE regel_id = $id", ("$id", id)))
                 cmd.ExecuteNonQuery();
@@ -209,7 +221,7 @@ public sealed class RegelnRepository(Datenbank db)
         var alle = Alle();
         var regel = alle.Single(r => r.Id == id);
         var rest = alle.Where(r => r.Id != id).ToList();
-        var schutz = rest.TakeWhile(r => r.Kategorie == Kategorie.Geschuetzt).Count();
+        var schutz = rest.TakeWhile(r => r.Kategorie.Behandlung == Behandlung.Schuetzen).Count();
         rest.Insert(schutz, regel);
         using var c = db.Oeffnen();
         using var t = c.BeginTransaction();
@@ -243,6 +255,76 @@ public sealed class RegelnRepository(Datenbank db)
     }
 }
 
+/// <summary>Die Liste der Einordnungen (Name, Behandlung, Frist), vom Nutzer erweiterbar.</summary>
+public sealed class KategorienRepository(Datenbank db)
+{
+    internal static List<Kategorie> Lesen(SqliteConnection c)
+    {
+        using var cmd = c.Befehl("SELECT id, name, behandlung, frist_tage, reihenfolge, beschreibung FROM kategorie ORDER BY reihenfolge, id");
+        using var r = cmd.ExecuteReader();
+        var l = new List<Kategorie>();
+        while (r.Read())
+            l.Add(new Kategorie(r.GetInt64(0), r.GetString(1), Enum.Parse<Behandlung>(r.GetString(2)), r.IsDBNull(3) ? null : r.GetInt32(3), r.GetInt32(4), r.GetString(5)));
+        return l;
+    }
+
+    public List<Kategorie> Alle()
+    {
+        using var c = db.Oeffnen();
+        return Lesen(c);
+    }
+
+    public long Speichern(Kategorie k)
+    {
+        if (string.IsNullOrWhiteSpace(k.Name)) throw new ArgumentException("Die Einordnung braucht einen Namen.");
+        if (k.Name.Trim().Length > 60) throw new ArgumentException("Der Name ist zu lang (höchstens 60 Zeichen).");
+        if (k.Behandlung == Behandlung.NachFrist && k.FristTage is null or < 0 or > 3650)
+            throw new ArgumentException("Bitte eine Frist zwischen 0 und 3650 Tagen eingeben.");
+        using var c = db.Oeffnen();
+        using (var pruef = c.Befehl("SELECT COUNT(*) FROM kategorie WHERE name = $n COLLATE NOCASE AND id <> $id", ("$n", k.Name.Trim()), ("$id", k.Id)))
+            if (Convert.ToInt64(pruef.ExecuteScalar()) > 0) throw new ArgumentException($"Es gibt schon eine Einordnung „{k.Name.Trim()}“.");
+        var p = new (string, object?)[]
+        {
+            ("$n", k.Name.Trim()), ("$b", k.Behandlung.ToString()), ("$f", k.Behandlung == Behandlung.NachFrist ? k.FristTage : null),
+            ("$r", k.Reihenfolge), ("$t", k.Beschreibung.Trim()), ("$id", k.Id),
+        };
+        if (k.Id == 0)
+        {
+            using var cmd = c.Befehl("INSERT INTO kategorie (name, behandlung, frist_tage, reihenfolge, beschreibung) VALUES ($n,$b,$f,$r,$t); SELECT last_insert_rowid();", p);
+            return Convert.ToInt64(cmd.ExecuteScalar());
+        }
+        using (var cmd = c.Befehl("UPDATE kategorie SET name=$n, behandlung=$b, frist_tage=$f, reihenfolge=$r, beschreibung=$t WHERE id=$id", p))
+            cmd.ExecuteNonQuery();
+        return k.Id;
+    }
+
+    /// <summary>Wie viele Regeln diese Einordnung benutzen.</summary>
+    public int Verwendungen(long id)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("SELECT COUNT(*) FROM regel WHERE kategorie_id = $id", ("$id", id));
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    /// <summary>Löscht eine Einordnung. Regeln, die sie benutzen, bekommen vorher <paramref name="ersatzId"/>.</summary>
+    public void Loeschen(long id, long? ersatzId = null)
+    {
+        using var c = db.Oeffnen();
+        using var t = c.BeginTransaction();
+        long anzahl;
+        using (var z = c.Befehl("SELECT COUNT(*) FROM regel WHERE kategorie_id = $id", ("$id", id))) anzahl = Convert.ToInt64(z.ExecuteScalar());
+        if (anzahl > 0)
+        {
+            if (ersatzId is null or <= 0 || ersatzId == id) throw new ArgumentException("Diese Einordnung wird von Regeln benutzt. Bitte eine andere Einordnung als Ersatz wählen.");
+            using var u = c.Befehl("UPDATE regel SET kategorie_id = $e WHERE kategorie_id = $id", ("$e", ersatzId), ("$id", id));
+            u.ExecuteNonQuery();
+        }
+        using (var cmd = c.Befehl("DELETE FROM kategorie WHERE id = $id", ("$id", id)))
+            cmd.ExecuteNonQuery();
+        t.Commit();
+    }
+}
+
 public sealed record LaufInfo(long Id, string Beginn, string Art, int Anzahl);
 
 public sealed class ProtokollRepository(Datenbank db)
@@ -265,6 +347,28 @@ public sealed class ProtokollRepository(Datenbank db)
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Viele Einträge in einer Transaktion (Einordnungen eines Abgleichs).</summary>
+    public void SchreibenViele(long? laufId, IEnumerable<(long KontoId, MailKopf Kopf, Entscheidung E, bool Vorschau)> eintraege)
+    {
+        using var c = db.Oeffnen();
+        using var t = c.BeginTransaction();
+        using var cmd = c.Befehl("INSERT INTO protokoll (lauf_id, konto_id, absender, betreff, datum, kategorie, aktion, regel_name, vorschau) VALUES ($l,$k,$a,$b,$d,$kat,$akt,$r,$v)",
+            ("$l", laufId), ("$k", 0L), ("$a", ""), ("$b", ""), ("$d", ""), ("$kat", ""), ("$akt", ""), ("$r", null), ("$v", 1));
+        foreach (var (k, m, e, v) in eintraege)
+        {
+            cmd.Parameters["$k"].Value = k;
+            cmd.Parameters["$a"].Value = m.Absender;
+            cmd.Parameters["$b"].Value = m.Betreff;
+            cmd.Parameters["$d"].Value = m.Datum.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            cmd.Parameters["$kat"].Value = e.Einordnung.Kategorie.Name + (e.Einordnung.DurchKi ? " (KI)" : "");
+            cmd.Parameters["$akt"].Value = e.Aktion.ToString();
+            cmd.Parameters["$r"].Value = (object?)e.Einordnung.Regel?.Name ?? DBNull.Value;
+            cmd.Parameters["$v"].Value = v ? 1 : 0;
+            cmd.ExecuteNonQuery();
+        }
+        t.Commit();
+    }
+
     static List<ProtokollEintrag> Lesen(SqliteCommand cmd)
     {
         using var r = cmd.ExecuteReader();
@@ -283,10 +387,11 @@ public sealed class ProtokollRepository(Datenbank db)
         return r.Read() ? new LaufInfo(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3)) : null;
     }
 
-    public List<ProtokollEintrag> EintraegeDesLaufs(long laufId)
+    /// <summary>Die neuesten <paramref name="anzahl"/> Einträge eines Laufs (der Rest über <see cref="Aeltere"/>).</summary>
+    public List<ProtokollEintrag> EintraegeDesLaufs(long laufId, int anzahl = 500)
     {
         using var c = db.Oeffnen();
-        using var cmd = c.Befehl($"SELECT {Spalten} FROM protokoll WHERE lauf_id = $l ORDER BY id DESC", ("$l", laufId));
+        using var cmd = c.Befehl($"SELECT {Spalten} FROM protokoll WHERE lauf_id = $l ORDER BY id DESC LIMIT $n", ("$l", laufId), ("$n", anzahl));
         return Lesen(cmd);
     }
 

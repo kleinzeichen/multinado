@@ -16,7 +16,7 @@ namespace Multinado.App;
 internal static partial class Absturzdienst
 {
     public const string Fragen = "Jedes Mal fragen", Immer = "Immer ohne Nachfrage senden", Nie = "Nie senden";
-    public static string Ordner => Path.Combine(BootstrapSettings.Ordner, "logs", "absturz");
+    public static string Ordner => Path.Combine(App.Bootstrap?.DatenWurzel ?? BootstrapSettings.StandardDatenWurzel, "logs", "absturz");
     public static string Postausgang => Path.Combine(Ordner, "postausgang");
     static bool _dialogOffen;
 

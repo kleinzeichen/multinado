@@ -15,6 +15,8 @@ public partial class App : Application
     public static RegelnRepository Regeln { get; private set; } = null!;
     public static ProtokollRepository Protokoll { get; private set; } = null!;
     public static BildFreigabeRepository BildFreigaben { get; private set; } = null!;
+    public static KategorienRepository Kategorien { get; private set; } = null!;
+    public static MailRepository Mails { get; private set; } = null!;
     public static Window? Hauptfenster { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -26,12 +28,14 @@ public partial class App : Application
         {
             Bootstrap = BootstrapSettings.Laden();
             Db = new Datenbank(Bootstrap.WirksamerDbPfad);
-            Db.Initialisieren();
+            Db.Initialisieren(Produkt.Version);
             Einstellungen = new EinstellungenRepository(Db);
             Konten = new KontenRepository(Db);
             Regeln = new RegelnRepository(Db);
             Protokoll = new ProtokollRepository(Db);
             BildFreigaben = new BildFreigabeRepository(Db);
+            Kategorien = new KategorienRepository(Db);
+            Mails = new MailRepository(Db);
             var splash = new SplashFenster();
             splash.Show();
             var haupt = new MainWindow();
@@ -40,7 +44,13 @@ public partial class App : Application
             splash.Topmost = true;
             splash.Starten();
             if (e.Args.Contains("--selbsttest")) Selbsttest.Starten();
-            else _ = Absturzdienst.OffeneSendenAsync();
+            else if (e.Args.Contains("--abruftest")) Selbsttest.AbrufTesten();
+            else
+            {
+                _ = Absturzdienst.OffeneSendenAsync();
+                if (Bootstrap.StartHinweis is { } hinweis)
+                    haupt.Dispatcher.BeginInvoke(() => Views.UiHelfer.Info(hinweis), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
         }
         catch (Exception ex)
         {

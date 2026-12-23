@@ -51,17 +51,23 @@ public static class Regelwerk
         return r is null ? new Einordnung(Kategorie.Normal, null, null) : new Einordnung(r.Kategorie, r, r.FristTage);
     }
 
-    /// <summary>Entscheidet die Aktion. <paramref name="standardNewsletterFrist"/> gilt, wenn die Regel keine eigene Frist hat.</summary>
-    public static Entscheidung Entscheiden(MailKopf m, IEnumerable<Regel> regeln, DateTimeOffset jetzt, int standardNewsletterFrist)
+    /// <summary>
+    /// Entscheidet die Aktion. Frist bei <see cref="Behandlung.NachFrist"/>: eigene Frist der Regel, sonst Frist der Einordnung,
+    /// sonst <paramref name="standardFrist"/>.
+    /// </summary>
+    public static Entscheidung Entscheiden(MailKopf m, IEnumerable<Regel> regeln, DateTimeOffset jetzt, int standardFrist = 0)
+        => Entscheiden(m, Einordnen(m, regeln), jetzt, standardFrist);
+
+    /// <summary>Entscheidet die Aktion für eine bereits feststehende Einordnung (z. B. von der KI).</summary>
+    public static Entscheidung Entscheiden(MailKopf m, Einordnung e, DateTimeOffset jetzt, int standardFrist = 0)
     {
-        var e = Einordnen(m, regeln);
-        switch (e.Kategorie)
+        switch (e.Kategorie.Behandlung)
         {
-            case Kategorie.Wichtig: return new(Aktion.Vorlegen, e, null);
-            case Kategorie.Unerwuenscht: return new(Aktion.InPapierkorb, e, jetzt);
-            case Kategorie.SpamVerdacht: return new(Aktion.Markieren, e, null);
-            case Kategorie.Newsletter:
-                var frist = Math.Max(0, e.FristTage ?? standardNewsletterFrist);
+            case Behandlung.Vorlegen: return new(Aktion.Vorlegen, e, null);
+            case Behandlung.Sofort: return new(Aktion.InPapierkorb, e, jetzt);
+            case Behandlung.Markieren: return new(Aktion.Markieren, e, null);
+            case Behandlung.NachFrist:
+                var frist = Math.Max(0, e.FristTage ?? e.Kategorie.FristTage ?? standardFrist);
                 var faellig = m.Datum.AddDays(frist);
                 return new(faellig <= jetzt ? Aktion.InPapierkorb : Aktion.Abwarten, e, faellig);
             default: return new(Aktion.Behalten, e, null);

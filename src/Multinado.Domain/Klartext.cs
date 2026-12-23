@@ -3,15 +3,20 @@ namespace Multinado.Domain;
 /// <summary>Anzeigetexte für Auswahllisten (nur Klartext) und Rückübersetzung.</summary>
 public static class Klartext
 {
-    public static readonly IReadOnlyDictionary<Kategorie, string> Kategorien = new Dictionary<Kategorie, string>
+    /// <summary>Behandlungen in Auswahllisten.</summary>
+    public static readonly IReadOnlyDictionary<Behandlung, string> Behandlungen = new Dictionary<Behandlung, string>
     {
-        [Kategorie.Wichtig] = "Wichtig – vorlegen",
-        [Kategorie.Geschuetzt] = "Geschützt – nie anfassen",
-        [Kategorie.Newsletter] = "Newsletter – nach Frist in den Papierkorb",
-        [Kategorie.Unerwuenscht] = "Unerwünscht – sofort in den Papierkorb",
-        [Kategorie.SpamVerdacht] = "Spam-Verdacht – nur markieren",
-        [Kategorie.Normal] = "Normal – nichts tun",
+        [Behandlung.Vorlegen] = "vorlegen (wichtig)",
+        [Behandlung.Schuetzen] = "schützen (nie anfassen)",
+        [Behandlung.NachFrist] = "nach Frist in den Papierkorb",
+        [Behandlung.Sofort] = "sofort in den Papierkorb",
+        [Behandlung.Markieren] = "nur markieren",
+        [Behandlung.Behalten] = "nichts tun",
     };
+
+    /// <summary>Kurztext mit Frist, z. B. „nach 3 Tagen in den Papierkorb“.</summary>
+    public static string BehandlungKurz(Behandlung b, int? frist) =>
+        b == Behandlung.NachFrist ? $"nach {frist ?? 0} {(frist == 1 ? "Tag" : "Tagen")} in den Papierkorb" : Behandlungen[b];
 
     public static readonly IReadOnlyDictionary<Feld, string> Felder = new Dictionary<Feld, string>
     {
@@ -38,7 +43,9 @@ public static class Klartext
         [Aktion.Vorlegen] = "wird vorgelegt",
         [Aktion.InPapierkorb] = "in den Papierkorb",
         [Aktion.Abwarten] = "wartet auf Frist",
-        [Aktion.Markieren] = "als Spam-Verdacht markieren",
+        [Aktion.Markieren] = "wird markiert",
+        [Aktion.ImPapierkorb] = "im Papierkorb",
+        [Aktion.Loeschen] = "wird endgültig gelöscht",
     };
 
     public static T Zurueck<T>(IReadOnlyDictionary<T, string> d, string text) where T : notnull

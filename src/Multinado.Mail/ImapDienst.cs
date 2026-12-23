@@ -13,20 +13,6 @@ public sealed record ImapZugang(string Server, int Port, bool Ssl, string Benutz
     public override string ToString() => $"{Benutzer}@{Server}:{Port}";
 }
 
-/// <summary>Eine Mail aus dem Postfach samt Ordnername, nur Kopfdaten und kurzer Textauszug.</summary>
-public sealed record PostfachMail(string Ordner, uint Uid, MailKopf Kopf);
-
-/// <summary>
-/// Merkt sich je Ordner, bis zu welcher UID schon gelesen wurde, damit „Weitere Mails laden“ genau dort weitermacht.
-/// </summary>
-public sealed class AbrufStand
-{
-    /// <summary>Ordnername → kleinste bereits gelesene UID (exklusive Obergrenze für den nächsten Abruf).</summary>
-    public Dictionary<string, uint> Grenze { get; } = [];
-    /// <summary>Wie viele ältere Mails nach dem letzten Abruf noch ungelesen in den Ordnern liegen.</summary>
-    public int Rest { get; set; } = -1;
-}
-
 /// <summary>Volltext einer Mail zur Ansicht: Kopf, reiner Text und (falls vorhanden) HTML.</summary>
 public sealed record MailInhalt(string Von, string An, string Betreff, DateTimeOffset Datum, string Text, string? Html)
 {
@@ -36,14 +22,13 @@ public sealed record MailInhalt(string Von, string An, string Betreff, DateTimeO
 }
 
 /// <summary>
-/// Lesender IMAP-Zugriff. In Version 0.10.0 wird auf dem Server nichts verändert:
-/// keine Verschiebung, kein Löschen, keine Markierung (auch nicht „gelesen“).
+/// Verbindungstest und Einzelansicht (nur lesend, Mails bleiben ungelesen). Abgleich und Ausführen siehe <see cref="ImapVerbindung"/>.
 /// </summary>
 public static class ImapDienst
 {
     public const int TextAuszugLaenge = 500;
 
-    static async Task<ImapClient> VerbindenAsync(ImapZugang z, CancellationToken ct)
+    internal static async Task<ImapClient> VerbindenAsync(ImapZugang z, CancellationToken ct)
     {
         var client = new ImapClient { Timeout = 30000 };
         try
@@ -61,6 +46,15 @@ public static class ImapDienst
             throw;
         }
     }
+
+    /// <summary>Verständlicher Text zu einem Fehler beim Abruf.</summary>
+    public static string Fehlertext(Exception ex) => ex switch
+    {
+        AuthenticationException => "Anmeldung abgelehnt. Bitte Benutzername und Passwort prüfen. Bei Gmail, GMX, Web.de und anderen Anbietern ist oft ein eigenes App-Passwort und das Einschalten von IMAP in den Einstellungen des Postfachs nötig.",
+        System.Net.Sockets.SocketException or System.Net.Http.HttpRequestException => "Der Mailserver ist nicht erreichbar. Bitte Internetverbindung und Servernamen prüfen. (" + ex.Message + ")",
+        TimeoutException => "Der Mailserver antwortet nicht rechtzeitig. Später erneut versuchen.",
+        _ => ex.Message,
+    };
 
     /// <summary>Prüft Verbindung und Anmeldung. Gibt eine verständliche Meldung zurück.</summary>
     public static async Task<(bool Ok, string Meldung)> TestenAsync(ImapZugang z, CancellationToken ct = default)
@@ -84,64 +78,7 @@ public static class ImapDienst
         }
     }
 
-    /// <summary>
-    /// Liest die nächsten <paramref name="anzahl"/> Mails (neueste zuerst) aus Posteingang und Spam-Ordner zusammen.
-    /// Die Grenze gilt für beide Ordner gemeinsam; <paramref name="stand"/> merkt sich die Position für weitere Abrufe.
-    /// Auf dem Server wird nichts verändert (nur lesend geöffnet, Inhalte nicht als gelesen markiert).
-    /// </summary>
-    public static async Task<List<PostfachMail>> LesenAsync(ImapZugang z, int anzahl, AbrufStand stand, CancellationToken ct = default)
-    {
-        using var client = await VerbindenAsync(z, ct);
-        var ordner = new List<(IMailFolder Ordner, bool Spam)> { (client.Inbox, false) };
-        if ((client.Capabilities & (ImapCapabilities.SpecialUse | ImapCapabilities.XList)) != 0)
-        {
-            try { if (client.GetFolder(SpecialFolder.Junk) is { } spam) ordner.Add((spam, true)); } catch { }
-        }
-        var jeOrdner = new List<List<PostfachMail>>();
-        var offen = new Dictionary<string, List<UniqueId>>();
-        foreach (var (f, istSpam) in ordner)
-        {
-            await f.OpenAsync(FolderAccess.ReadOnly, ct);
-            var uids = f.Count == 0 ? [] : (await f.SearchAsync(SearchQuery.All, ct)).OrderBy(u => u.Id).ToList();
-            if (stand.Grenze.TryGetValue(f.FullName, out var grenze)) uids = uids.Where(u => u.Id < grenze).ToList();
-            offen[f.FullName] = uids;
-            var auswahl = uids.Skip(Math.Max(0, uids.Count - anzahl)).ToList();
-            var koepfe = new List<PostfachMail>();
-            if (auswahl.Count > 0) await KoepfeLesenAsync(client, f, istSpam, auswahl, koepfe, ct);
-            jeOrdner.Add(koepfe);
-            await f.CloseAsync(false, ct);
-        }
-        var ergebnis = Zusammenfuehren(jeOrdner, anzahl);
-        foreach (var g in ergebnis.GroupBy(m => m.Ordner))
-            stand.Grenze[g.Key] = g.Min(m => m.Uid);
-        // Ordner, aus denen nichts übernommen wurde, behalten ihre Grenze; Rest = alles unterhalb der jeweiligen Grenze
-        stand.Rest = offen.Sum(o => stand.Grenze.TryGetValue(o.Key, out var gr) ? o.Value.Count(u => u.Id < gr) : o.Value.Count);
-        await client.DisconnectAsync(true, ct);
-        return ergebnis;
-    }
-
-    /// <summary>
-    /// Führt die Kandidaten mehrerer Ordner zu höchstens <paramref name="anzahl"/> Mails zusammen. Je Ordner wird lückenlos
-    /// von der höchsten UID abwärts übernommen (jeweils die neuere der nächsten Mails je Ordner), damit beim Nachladen
-    /// unterhalb der kleinsten übernommenen UID keine Mail übersprungen wird, auch bei falschem Datum.
-    /// </summary>
-    public static List<PostfachMail> Zusammenfuehren(IEnumerable<IReadOnlyList<PostfachMail>> jeOrdner, int anzahl)
-    {
-        var listen = jeOrdner.Select(l => l.OrderByDescending(m => m.Uid).ToList()).Where(l => l.Count > 0).ToList();
-        var pos = new int[listen.Count];
-        var ergebnis = new List<PostfachMail>();
-        while (ergebnis.Count < anzahl)
-        {
-            var beste = -1;
-            for (var i = 0; i < listen.Count; i++)
-                if (pos[i] < listen[i].Count && (beste < 0 || listen[i][pos[i]].Kopf.Datum > listen[beste][pos[beste]].Kopf.Datum)) beste = i;
-            if (beste < 0) break;
-            ergebnis.Add(listen[beste][pos[beste]++]);
-        }
-        return ergebnis.OrderByDescending(m => m.Kopf.Datum).ToList();
-    }
-
-    static async Task KoepfeLesenAsync(ImapClient client, IMailFolder ordner, bool istSpam, IList<UniqueId> uids, List<PostfachMail> liste, CancellationToken ct)
+    internal static async Task KoepfeLesenAsync(ImapClient client, IMailFolder ordner, bool istSpam, IList<UniqueId> uids, List<PostfachMail> liste, CancellationToken ct)
     {
         var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags | MessageSummaryItems.PreviewText | MessageSummaryItems.InternalDate;
         if ((client.Capabilities & ImapCapabilities.GMailExt1) != 0) items |= MessageSummaryItems.GMailLabels;

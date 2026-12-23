@@ -31,7 +31,8 @@ public sealed class DatenbankTests : IDisposable
     public void Seed_Einstellungen_vorhanden_und_typgerecht()
     {
         var e = new EinstellungenRepository(_db);
-        Assert.Equal(3, e.Ganzzahl("fristen.newsletter_tage"));
+        Assert.Equal(3, new KategorienRepository(_db).Alle().Single(k => k.Id == Kategorie.Newsletter.Id).FristTage);
+        Assert.Equal(2000, e.Ganzzahl("abruf.anzahl_mails"));
         Assert.Equal(30, e.Ganzzahl("fristen.papierkorb_tage"));
         Assert.Equal("Jedes Mal fragen", e.Text("fehlerbericht.modus"));
         Assert.True(e.Wahrheit("protokoll.aktiv"));
@@ -98,7 +99,7 @@ public sealed class DatenbankTests : IDisposable
     [Fact]
     public void Vorlagen_stehen_nach_altem_Vorrang()
     {
-        int Rang(Kategorie k) => k switch { Kategorie.Geschuetzt => 0, Kategorie.Wichtig => 1, Kategorie.SpamVerdacht => 2, Kategorie.Unerwuenscht => 3, Kategorie.Newsletter => 4, _ => 5 };
+        int Rang(Kategorie k) => k.Behandlung switch { Behandlung.Schuetzen => 0, Behandlung.Vorlegen => 1, Behandlung.Markieren => 2, Behandlung.Sofort => 3, Behandlung.NachFrist => 4, _ => 5 };
         var raenge = new RegelnRepository(_db).Alle().Select(r => Rang(r.Kategorie)).ToList();
         Assert.Equal(raenge.Order(), raenge);
     }
@@ -185,7 +186,7 @@ public sealed class DatenbankTests : IDisposable
     public void Schreibsperre_verhindert_Aenderungen()
     {
         _db.Schreibsperre = true;
-        Assert.ThrowsAny<SqliteException>(() => new EinstellungenRepository(_db).Schreiben("fristen.newsletter_tage", "5"));
+        Assert.ThrowsAny<SqliteException>(() => new EinstellungenRepository(_db).Schreiben("fristen.papierkorb_tage", "5"));
         _db.Schreibsperre = false;
     }
 }

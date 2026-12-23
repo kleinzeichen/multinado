@@ -21,7 +21,7 @@ public sealed class EinstellungenView : UserControl
         p.Children.Add(UiHelfer.Titel("Einstellungen"));
         p.Children.Add(UiHelfer.Hinweis("Fahre mit der Maus über eine Einstellung, um ihre Erklärung zu sehen. Alle Erklärungen auf einen Blick zeigt die Hilfe (Button „?“ oben rechts oder F1)."));
         Grid.SetIsSharedSizeScope(p, true);
-        string[] reihe = ["Fristen", "Abruf", "KI", "Protokoll", "Absturzberichte"];
+        string[] reihe = ["Abruf", "Fristen", "Start", "KI", "Protokoll", "Absturzberichte"];
         foreach (var gruppe in App.Einstellungen.Alle().GroupBy(e => e.Gruppe).OrderBy(gr => Array.IndexOf(reihe, gr.Key) is var i && i < 0 ? 99 : i))
         {
             p.Children.Add(UiHelfer.Abschnitt(gruppe.Key));
@@ -61,8 +61,58 @@ public sealed class EinstellungenView : UserControl
         }
         p.Children.Add(UiHelfer.Leiste(UiHelfer.Knopf("Speichern", (_, _) => Speichern())));
         p.Children.Add(_meldung);
+        p.Children.Add(Speicherort());
         Content = UiHelfer.Rollbar(p);
         KiFelderZeigen();
+    }
+
+    /// <summary>Datenordner anzeigen und verlegen (Blaupause Talerwabe).</summary>
+    static UIElement Speicherort()
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(UiHelfer.Abschnitt("Speicherort"));
+        sp.Children.Add(UiHelfer.Hinweis("Hier liegen die Datenbank von Multinado (Postfächer, Regeln, Einordnungen, eingelesener Bestand, Protokoll) und die Fehlerprotokolle. " +
+            "Standard ist der Ordner „Multinado-Daten“ deines Windows-Benutzers, getrennt vom Programmordner, damit Updates und eine Deinstallation die Daten nicht berühren. " +
+            "Nicht geeignet sind Netzlaufwerke und Cloud-Ordner (OneDrive, Dropbox, Google Drive): Deine Mails sollen nicht in eine Cloud."));
+        var pfad = new TextBox { Text = App.Bootstrap.DatenWurzel, IsReadOnly = true, MinWidth = 300, HorizontalAlignment = HorizontalAlignment.Stretch };
+        sp.Children.Add(pfad);
+        sp.Children.Add(UiHelfer.Leiste(
+            UiHelfer.Knopf("Datenordner ändern …", (_, _) => Waehlen(), true),
+            UiHelfer.Knopf("Im Explorer öffnen", (_, _) =>
+            {
+                try { System.Diagnostics.Process.Start("explorer.exe", App.Bootstrap.DatenWurzel); } catch (Exception ex) { UiHelfer.Fehler(ex.Message); }
+            }, true)));
+        return sp;
+    }
+
+    static void Waehlen()
+    {
+        if (Abrufdienst.Laeuft) { UiHelfer.Info("Gerade läuft ein Abruf. Halte ihn auf der Übersicht an oder warte, bis er fertig ist, und verlege den Datenordner danach."); return; }
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Neuen Datenordner wählen (am besten einen leeren Ordner)", InitialDirectory = App.Bootstrap.DatenWurzel };
+        if (dlg.ShowDialog(App.Hauptfenster) != true) return;
+        var ziel = dlg.FolderName;
+        if (BootstrapSettings.ImProgrammordner(ziel)) { UiHelfer.Info("Der Programmordner wird beim Deinstallieren gelöscht. Bitte wähle einen anderen Ordner."); return; }
+        if (Datenordner.Warnung(ziel) is { } w && !UiHelfer.Frage(w + "\n\nTrotzdem dorthin verlegen?", "Trotzdem verlegen", "Abbrechen")) return;
+        if (Datenordner.Vorhanden(ziel))
+        {
+            if (!UiHelfer.Frage($"Im Ordner\n{ziel}\nliegt schon eine Multinado-Datenbank.\n\nMöchtest du diese vorhandene Datenbank verwenden? Es wird nichts kopiert und nichts überschrieben; deine jetzige Datenbank bleibt unverändert liegen. Multinado startet danach neu.",
+                "Vorhandene verwenden", "Abbrechen")) return;
+            Datenordner.Uebernehmen(ziel);
+        }
+        else
+        {
+            if (!UiHelfer.Frage($"Daten nach\n{ziel}\nverlegen?\n\nDie Datenbank wird kopiert und geprüft. Der alte Ordner bleibt unverändert; lösche ihn erst, wenn alles funktioniert. Multinado startet danach neu.",
+                "Verlegen", "Abbrechen")) return;
+            if (Datenordner.Verlegen(ziel) is { } fehler) { UiHelfer.Fehler("Die Daten konnten nicht verlegt werden. Es wurde nichts geändert.\n\n" + fehler); return; }
+        }
+        UiHelfer.Info("Erledigt. Multinado startet jetzt neu und arbeitet danach mit dem neuen Datenordner.");
+        Neustart();
+    }
+
+    internal static void Neustart()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--neustart") { UseShellExecute = false }); } catch { }
+        Application.Current.Shutdown();
     }
 
     /// <summary>API-Schlüssel nur für Cloud-Anbieter, Adresse nur für Ollama, Modell bei jeder KI.</summary>

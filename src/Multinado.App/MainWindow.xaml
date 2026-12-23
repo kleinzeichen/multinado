@@ -20,7 +20,7 @@
             <DockPanel>
                 <ContentControl x:Name="MarkeOben" DockPanel.Dock="Top" Margin="16,18,8,18"/>
                 <Border DockPanel.Dock="Bottom" Margin="12" Padding="10,8" CornerRadius="10" Background="{StaticResource Erhoeht}">
-                    <TextBlock Text="Beta · nur Vorschau: Multinado verändert in dieser Version nichts auf dem Mailserver."
+                    <TextBlock x:Name="ModusText" Text="Beta"
                                TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Akzent}"/>
                 </Border>
                 <ListBox x:Name="Navigation" Style="{StaticResource NavListe}" FontSize="15" SelectionChanged="Navigation_SelectionChanged"/>

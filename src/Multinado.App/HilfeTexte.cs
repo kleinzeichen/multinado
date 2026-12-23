@@ -8,7 +8,7 @@ namespace Multinado.App;
 public static class HilfeTexte
 {
     public static readonly string[] Themen =
-        ["Übersicht", "Postfächer", "Postfach bearbeiten", "Regeln", "Regel bearbeiten", "Protokoll", "Einstellungen", "Absturzbericht", "Info"];
+        ["Übersicht", "Postfächer", "Postfach bearbeiten", "Regeln", "Regel bearbeiten", "Einordnungen", "Einordnung bearbeiten", "Protokoll", "Einstellungen", "Absturzbericht", "Info"];
 
     public static readonly IReadOnlyDictionary<string, string> Seiten = new Dictionary<string, string>
     {
@@ -16,21 +16,28 @@ public static class HilfeTexte
 # Übersicht
 Multinado räumt deine E-Mail-Postfächer auf. Es sortiert Unerwünschtes aus, lässt Newsletter nach einer Frist verschwinden und zeigt dir das Wichtige zuerst.
 
-## Probelauf
-Der Button **Probelauf starten** liest die neuesten Mails aus allen eingeschalteten Postfächern und zeigt in der Tabelle, was Multinado mit jeder Mail tun würde. Wie viele Mails je Postfach gelesen werden, stellst du in den Einstellungen unter **Abruf** ein; Posteingang und Spam-Ordner zählen dabei zusammen. Mit **Weitere Mails laden** holst du die nächsten älteren Mails dazu, so oft du willst. Die Liste bleibt erhalten, bis du einen neuen Probelauf startest.
+## Einlesen
+Multinado liest den ganzen Bestand deiner eingeschalteten Postfächer ein, die neuesten Mails zuerst, in Schritten von einigen tausend Mails. Das geschieht kurz nach dem Start und danach automatisch im eingestellten Abstand (Einstellungen, Bereich **Abruf**). Bei großen Postfächern mit über 10 000 Mails dauert das erste Einlesen eine Weile; du kannst in der Zeit normal weiterarbeiten. **Jetzt abrufen** startet sofort, **Abruf anhalten** hält an; Eingelesenes bleibt erhalten. Eingelesen werden nur Absender, Betreff, Datum, ein kurzer Textauszug und Merkmale wie ein Abmeldelink, nie ganze Mails oder Anhänge. Diese Angaben bleiben auf deinem PC.
+
+## Kacheln, Suche und Postfach
+Die Kacheln oben zeigen, wie viele Mails jede Einordnung hat. Ein Klick filtert die Liste. **Wichtig offen** zeigt alles, was dir vorgelegt wird und was du noch nicht als erledigt markiert hast. **Ohne Einordnung** zeigt Mails, auf die keine Regel passt: Hier lohnt es sich, Regeln anzulegen. Das Suchfeld sucht in Absender und Betreff; die Auswahl rechts zeigt nur ein Postfach.
 
 ## Mail ansehen und Einordnung korrigieren
 - **Doppelklick** auf eine Zeile zeigt die ganze Mail als reinen Text, ohne Bilder und ohne Links, die etwas nachladen. Mit **Bilder anzeigen …** kannst du Bilder einblenden, nur für diese Mail, immer für diesen Absender oder immer für seine Domain. Vorher erklärt ein Hinweis, warum Bilder ein Risiko sind: Der Absender erfährt beim Laden meist, dass und wann du die Mail geöffnet hast.
-- **Rechtsklick** auf eine Zeile öffnet ein Menü. Dort legst du mit einem Klick fest, wie Mails dieses Absenders oder dieser Absender-Domain künftig eingeordnet werden. Multinado legt dafür eine Regel oben in der Liste an, direkt hinter den Schutzregeln am Anfang der Liste. Sie gilt damit vor allen übrigen Regeln. So lernt Multinado aus deinen Korrekturen.
-- Manche Fälle sind mit Regeln schwer zu trennen, z. B. ein Rundschreiben einer Kanzlei gegenüber einer persönlichen Nachricht derselben Kanzlei. Hier kann später eine **KI** als Entscheidungshilfe den Inhalt beurteilen (Einstellungen, Bereich KI).
+- **Rechtsklick** auf eine Zeile öffnet ein Menü. Dort legst du mit einem Klick fest, wie Mails dieses Absenders oder dieser Absender-Domain künftig eingeordnet werden. Multinado legt dafür eine Regel oben in der Liste an, direkt hinter den Schutzregeln. Sie gilt damit vor allen übrigen Regeln. So lernt Multinado aus deinen Korrekturen. Mit **Eigene Regel aus dieser Mail anlegen …** öffnest du den Regel-Dialog, vorausgefüllt mit dem Absender.
+- Vorgelegte Mails markierst du per Rechtsklick **als erledigt**. Dann verschwinden sie aus **Wichtig offen**.
+- Manche Fälle sind mit Regeln schwer zu trennen, z. B. ein Rundschreiben einer Kanzlei gegenüber einer persönlichen Nachricht derselben Kanzlei. Hier kann eine **KI** als Entscheidungshilfe den Inhalt beurteilen (Einstellungen, Bereich KI).
+
+## Die Spalte Ergebnis
 - **wird vorgelegt**: Die Mail ist wichtig, z. B. eine Rechnung oder Post vom Anwalt.
-- **in den Papierkorb**: Die Mail ist unerwünscht oder ein Newsletter, dessen Frist abgelaufen ist.
-- **Papierkorb ab …**: Ein Newsletter, der bis zu diesem Tag sichtbar bleibt.
-- **als Spam-Verdacht markieren**: Liegt im Spam-Ordner, kommt aber von einem bekannten Dienst. Bitte selbst ansehen.
-- **bleibt**: Keine Regel passt, die Mail bleibt wie sie ist.
+- **in den Papierkorb**: Die Mail ist unerwünscht, oder ihre Frist ist abgelaufen.
+- **Papierkorb ab …**: Die Mail bleibt bis zu diesem Tag sichtbar.
+- **wird markiert**: Nur zum Ansehen markiert, z. B. Spam-Verdacht.
+- **im Papierkorb, gelöscht ab …**: Die Mail liegt im Multinado-Papierkorb und wird an diesem Tag endgültig gelöscht.
+- **bleibt**: Die Mail bleibt, wie sie ist.
 
 ## Wichtig in dieser Beta-Version
-Multinado verändert noch nichts auf dem Mailserver. Es wird nichts verschoben, gelöscht oder als gelesen markiert. So kannst du die Regeln in Ruhe prüfen.
+Multinado verändert in dieser Version noch nichts auf dem Mailserver. Es wird nichts verschoben, gelöscht oder als gelesen markiert. So kannst du die Regeln in Ruhe prüfen.
 """,
         ["Postfächer"] = """
 # Postfächer
@@ -62,11 +69,7 @@ Die Liste wird von **oben nach unten** geprüft. Die **erste** passende Regel en
 Eine Regel kann mehrere Bedingungen haben. Dann müssen **alle** passen, z. B. „Absender-Domain endet mit kanzlei.de“ **und** „Mail hat einen Abmeldelink“. Innerhalb einer Bedingung genügt einer der Suchbegriffe.
 
 ## Die Einordnungen
-- **Wichtig**: Die Mail wird dir vorgelegt und bleibt im Posteingang.
-- **Geschützt**: Die Mail wird nie angefasst.
-- **Newsletter**: Die Mail bleibt einige Tage sichtbar und kommt dann in den Multinado-Papierkorb.
-- **Unerwünscht**: Die Mail kommt sofort in den Multinado-Papierkorb.
-- **Spam-Verdacht**: Nur markieren, nie löschen.
+Jede Regel ordnet passende Mails einer **Einordnung** zu, z. B. Wichtig, Newsletter oder Unerwünscht. Was mit diesen Mails geschieht (vorlegen, schützen, nach einer Frist oder sofort in den Papierkorb, nur markieren, nichts tun), legst du auf der Seite **Einordnungen** fest. Dort kannst du auch eigene Einordnungen anlegen.
 
 ## Ein- und ausschalten
 Der Haken in der Spalte **Aktiv** schaltet eine Regel direkt in der Liste ein oder aus. Der Button rechts schaltet alle Regeln auf einmal ein oder aus; seine Beschriftung zeigt, was er gerade tun würde.
@@ -87,12 +90,34 @@ Jede Bedingung hat einen eigenen Tab. Mit **Bedingung hinzufügen** kommt ein we
 ## Beispiel
 Rundschreiben einer Kanzlei sollen nach 7 Tagen weg, persönliche Post der Kanzlei bleibt wichtig: Bedingung 1 **Absender-Domain** endet mit kanzlei.de, Bedingung 2 **Mail hat einen Abmeldelink**, Einordnung **Newsletter**, Frist 7, Reihenfolge kleiner als die der Regel „Anwalt, Gericht, Behörden“.
 """,
+        ["Einordnungen"] = """
+# Einordnungen
+Eine Einordnung ist ein Fach, in das Regeln Mails sortieren. Zu jedem Fach gehört, was mit den Mails geschieht.
+
+## Was passieren kann
+- **vorlegen (wichtig)**: Die Mail bleibt im Posteingang und erscheint in der Übersicht unter **Wichtig offen**.
+- **schützen (nie anfassen)**: Die Mail wird nie verschoben oder gelöscht, egal was spätere Regeln sagen.
+- **nach Frist in den Papierkorb**: Die Mail bleibt so viele Tage nach dem Eingang sichtbar, dann kommt sie in den Multinado-Papierkorb.
+- **sofort in den Papierkorb**: Die Mail kommt beim nächsten Durchgang in den Multinado-Papierkorb.
+- **nur markieren**: Die Mail wird nur gekennzeichnet, z. B. als Spam-Verdacht, und nie gelöscht.
+- **nichts tun**: Die Mail bleibt einfach liegen. Nützlich für Ausnahmen.
+
+## Eigene Einordnungen
+Mit **Neue Einordnung …** legst du ein eigenes Fach an, z. B. „Vereinspost – nach 14 Tagen in den Papierkorb“. In den Regeln wählst du es dann wie die mitgelieferten aus. Eine Einordnung, die noch von Regeln benutzt wird, kannst du nur löschen, wenn du eine andere als Ersatz wählst.
+
+## Wofür
+Die kurze Beschreibung hilft dir beim Wiedererkennen. Ist eine KI eingerichtet, bekommt sie diese Beschreibungen, um unklare Mails dem passenden Fach zuzuordnen. Schreib deshalb hinein, welche Mails gemeint sind.
+""",
+        ["Einordnung bearbeiten"] = """
+# Einordnung bearbeiten
+In diesem Fenster legst du den Namen einer Einordnung fest und was mit ihren Mails geschieht. Fahre mit der Maus über ein Feld, um die Erklärung zu sehen; alle Erklärungen stehen auch unten.
+""",
         ["Protokoll"] = """
 # Protokoll
-Das Protokoll zeigt, wie Multinado jede angesehene Mail eingeordnet hat und welche Regel gegriffen hat. **(Vorschau)** bedeutet: Es wurde nur angezeigt, nichts verändert.
+Das Protokoll zeigt, wie Multinado Mails eingeordnet hat und welche Regel gegriffen hat. Eingetragen wird jede Mail beim ersten Einlesen und danach nur, wenn sich ihre Einordnung oder ihr Ergebnis ändert, z. B. weil eine Frist abgelaufen ist oder du eine Regel geändert hast. **(Vorschau)** bedeutet: Es wurde nur angezeigt, nichts verändert.
 
 ## Was wird angezeigt?
-Zuerst die Einträge des letzten Laufs. Mit **Ältere Einträge laden** am Ende der Liste holst du jeweils weitere 500 frühere Einträge dazu.
+Zuerst die Einträge des letzten Abrufs, bei dem sich etwas geändert hat. Mit **Ältere Einträge laden** am Ende der Liste holst du jeweils weitere 500 frühere Einträge dazu.
 
 ## Speichern und Leeren
 **Als CSV speichern …** schreibt das ganze Protokoll in eine Datei, die du mit Excel oder LibreOffice öffnen kannst. **Protokoll leeren** löscht nur die Einträge in Multinado, nie deine Mails.
@@ -103,6 +128,12 @@ In den Einstellungen kannst du das Protokoll abschalten. Wir raten davon ab: Ohn
         ["Einstellungen"] = """
 # Einstellungen
 Alle Einstellungen werden in der Datenbank von Multinado gespeichert. Änderungen gelten nach **Speichern**. Fahre mit der Maus über eine Einstellung oder lies unten die Erklärung zu jedem Feld.
+
+## Speicherort
+Ganz unten siehst du, in welchem Ordner Multinado seine Daten speichert. Standard ist „Multinado-Daten“ in deinem Windows-Benutzerordner, getrennt vom Programm. So bleiben die Daten bei Updates und auch bei einer Deinstallation erhalten. Mit **Datenordner ändern …** verlegst du sie, z. B. auf ein anderes Laufwerk: Multinado kopiert die Datenbank, prüft die Kopie und startet neu. Der alte Ordner bleibt unverändert, bis du ihn selbst löschst. Liegt im gewählten Ordner schon eine Multinado-Datenbank, kannst du diese stattdessen verwenden. Netzlaufwerke und Cloud-Ordner sind nicht geeignet.
+
+## Sicherungen
+Vor jedem Update, das die Datenbank verändert, legt Multinado im Datenordner unter „daten\sicherung“ eine Kopie an. Die letzten fünf bleiben erhalten.
 """,
         ["Absturzbericht"] = """
 # Absturzbericht
@@ -135,8 +166,16 @@ Multinado prüft beim Start selbst, ob eine neue Version bereitliegt. Dann ersch
             ("Verschlüsselung", "Multinado verbindet sich immer verschlüsselt. Ohne Verschlüsselung könnten Passwort und Mails unterwegs mitgelesen werden; deshalb lässt sich das nicht abschalten."),
             ("Benutzername", "Der Anmeldename beim Mail-Anbieter. Meist die vollständige E-Mail-Adresse."),
             ("Passwort", "Das Passwort oder App-Passwort des Postfachs. Es wird verschlüsselt nur auf diesem PC gespeichert. Beim Bearbeiten leer lassen, um das gespeicherte Passwort zu behalten."),
-            ("Postfach sichten", "Ausgeschaltete Postfächer bleiben gespeichert, werden aber beim Probelauf übersprungen."),
+            ("Postfach sichten", "Ausgeschaltete Postfächer bleiben gespeichert, werden aber beim Abruf übersprungen."),
             ("Nur Vorschau", "Im Vorschau-Modus zeigt Multinado nur an, was es tun würde, und verändert nichts. In dieser Beta-Version ist das immer eingeschaltet."),
+        ],
+        ["Einordnung bearbeiten"] =
+        [
+            ("Name", "Kurzer Name des Fachs, z. B. „Vereinspost“. Erscheint in den Regeln, in den Kacheln der Übersicht und im Protokoll."),
+            ("Was passiert", "Was mit Mails dieser Einordnung geschieht: vorlegen, schützen, nach Frist oder sofort in den Papierkorb, nur markieren oder nichts tun. Siehe Hilfe „Einordnungen“."),
+            ("Frist (Tage)", "Nur bei „nach Frist in den Papierkorb“: so viele Tage nach dem Eingang bleibt die Mail sichtbar. Eine Regel kann eine eigene Frist haben, die dann Vorrang hat."),
+            ("Reihenfolge", "Platz in den Auswahllisten und Kacheln. Kleinere Zahlen stehen weiter vorn. Auf die Wirkung der Regeln hat das keinen Einfluss."),
+            ("Wofür", "Welche Mails gemeint sind, in einem Satz. Hilft dir beim Wiedererkennen und der KI beim Zuordnen unklarer Mails."),
         ],
         ["Regel bearbeiten"] =
         [
@@ -145,13 +184,14 @@ Multinado prüft beim Start selbst, ob eine neue Version bereitliegt. Dann ersch
             ("Prüfen", "Welcher Teil der Mail angesehen wird: Absender (ganze Adresse), Absender-Domain (der Teil hinter dem @, z. B. bank.de), Betreff, Text der Mail (die ersten 500 Zeichen), Kennzeichen (Label, siehe Hilfe „Regeln“), ob die Mail einen Abmeldelink hat oder ob sie im Spam-Ordner liegt."),
             ("Vergleich", "Wie der Suchbegriff passen muss: „enthält“ findet ihn irgendwo, „ist genau“ verlangt völlige Gleichheit, „beginnt mit“ und „endet mit“ prüfen Anfang und Ende. Bei Domains trifft „endet mit bank.de“ auch post.bank.de, aber nicht meinebank.de. Groß- und Kleinschreibung spielt keine Rolle."),
             ("Suchbegriffe", "Ein Begriff pro Zeile. Die Regel greift, sobald einer davon passt. Beim Abmeldelink sind keine Begriffe nötig; beim Spam-Ordner sind es die Domains bekannter Absender."),
-            ("Einordnung", "Was mit passenden Mails geschehen soll: Wichtig (vorlegen), Geschützt (nie anfassen), Newsletter (nach Frist in den Papierkorb), Unerwünscht (sofort in den Papierkorb), Spam-Verdacht (nur markieren)."),
-            ("Eigene Frist (Tage)", "Nur bei Newslettern: so viele Tage nach dem Eingang bleibt die Mail sichtbar. Leer lassen, dann gilt die Frist aus den Einstellungen."),
+            ("Einordnung", "In welches Fach passende Mails kommen. Was dann geschieht, steht hinter dem Namen, z. B. „Newsletter – nach 3 Tagen in den Papierkorb“. Die Liste bearbeitest du auf der Seite „Einordnungen“."),
+            ("Eigene Frist (Tage)", "Nur bei Einordnungen mit Frist: so viele Tage nach dem Eingang bleibt die Mail sichtbar. Leer lassen, dann gilt die Frist der Einordnung."),
             ("Reihenfolge", "Platz der Regel in der Liste. Die Liste wird von oben nach unten geprüft, die erste passende Regel entscheidet. Kleinere Zahlen stehen weiter oben. Neue Regeln stehen zunächst am Ende; soll eine Regel auch Newsletter oder Unerwünschtes übersteuern, gib ihr eine kleinere Zahl als diesen Regeln. Tipp: in Zehnerschritten nummerieren, dann passt später eine Regel dazwischen."),
             ("Regel ist eingeschaltet", "Ausgeschaltete Regeln bleiben gespeichert, werden aber nicht angewendet."),
         ],
     };
 
+    // Erklärungen der Einordnungs-Felder stehen unten in Felder["Einordnung bearbeiten"]
     public static string Feld(string thema, string feld) =>
         Felder.TryGetValue(thema, out var l) ? l.FirstOrDefault(x => x.Feld == feld).Text ?? "" : "";
 }

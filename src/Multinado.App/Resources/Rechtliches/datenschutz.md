@@ -12,6 +12,8 @@ E-Mail: kontakt@kleinzeichen.de
 ### 2.1 Verarbeitung auf Ihrem PC
 Multinado verarbeitet Ihre E-Mails ausschließlich auf Ihrem eigenen Computer. Der Hersteller erhält keine E-Mails, Kontakte oder Inhalte Ihrer Postfächer.
 
+Damit Übersicht, Suche und Fristen funktionieren, speichert Multinado zu jeder eingelesenen E-Mail Absender, Betreff, Datum, einen kurzen Textauszug (höchstens einige hundert Zeichen) und Merkmale wie „hat einen Abmeldelink“ in seiner Datenbank auf Ihrem PC. Ganze E-Mails und Anhänge werden nicht gespeichert; zum Ansehen wird eine E-Mail jeweils frisch vom Mailserver geladen. Die Datenbank liegt im Datenordner von Multinado (Standard: „Multinado-Daten“ in Ihrem Windows-Benutzerordner, in den Einstellungen änderbar). Entfernen Sie ein Postfach aus Multinado, werden auch seine gespeicherten Angaben im Bestand gelöscht; E-Mails, die vom Server verschwunden sind, werden beim nächsten Abruf aus dem Bestand entfernt. Davon getrennt führt Multinado ein Protokoll der Einordnungen (Absender, Betreff, Ergebnis), das erhalten bleibt, bis Sie es auf der Seite „Protokoll“ leeren; in den Einstellungen können Sie abschalten, dass neue Einträge entstehen. Vor Updates legt Multinado außerdem Sicherungskopien der Datenbank im Datenordner an (die letzten fünf); diese enthalten den Stand zum Zeitpunkt der Sicherung und können dort von Ihnen gelöscht werden.
+
 ### 2.2 Zugangsdaten
 Die Zugangsdaten zu Ihren E-Mail-Konten werden verschlüsselt und nur lokal auf Ihrem PC gespeichert. Sie werden ausschließlich an den jeweiligen Mailserver Ihres Anbieters übertragen.
 

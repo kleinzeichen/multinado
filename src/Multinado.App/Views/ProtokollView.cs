@@ -14,7 +14,8 @@ public sealed record ProtokollZeile(ProtokollEintrag E)
     public string Zeit => Lokal(E.Zeit);
     public string Absender => E.Absender;
     public string Betreff => E.Betreff;
-    public string Einordnung => Enum.TryParse<Kategorie>(E.Kategorie, out var k) ? Klartext.Kategorien[k].Split(" – ")[0] : E.Kategorie;
+    // bis 0.10.2 wurden Namen der früheren festen Einordnungen gespeichert
+    public string Einordnung => E.Kategorie switch { "Geschuetzt" => "Geschützt", "Unerwuenscht" => "Unerwünscht", "SpamVerdacht" => "Spam-Verdacht", "Normal" => "", _ => E.Kategorie };
     public string Ergebnis => (Enum.TryParse<Aktion>(E.Aktion, out var a) ? Klartext.Aktionen[a] : E.Aktion) + (E.Vorschau ? " (Vorschau)" : "");
     public string Regel => E.RegelName ?? "";
 
@@ -28,7 +29,7 @@ public sealed class ProtokollView : UserControl
 {
     const int Schritt = 500;
     readonly DataGrid _tabelle = new();
-    readonly ObservableCollection<ProtokollZeile> _zeilen = [];
+    List<ProtokollZeile> _zeilen = [];
     readonly TextBlock _kopf = UiHelfer.Hinweis("");
     readonly Button _aeltere;
     bool _keineAelteren;
@@ -49,7 +50,6 @@ public sealed class ProtokollView : UserControl
             UiHelfer.Knopf("Protokoll leeren", (_, _) => Leeren(), true)));
         foreach (var (kopf, feld, breite) in new[] { ("Zeit", "Zeit", 130.0), ("Absender", "Absender", 210.0), ("Betreff", "Betreff", 280.0), ("Einordnung", "Einordnung", 120.0), ("Ergebnis", "Ergebnis", 200.0), ("Regel", "Regel", 200.0) })
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
-        _tabelle.ItemsSource = _zeilen;
 
         _aeltere = UiHelfer.Knopf($"Ältere Einträge laden (je {Schritt})", (_, _) => AeltereLaden(), true);
         _aeltere.ToolTip = "Holt die nächsten älteren Einträge ans Ende der Liste.";
@@ -64,20 +64,20 @@ public sealed class ProtokollView : UserControl
 
     void Laden()
     {
-        _zeilen.Clear();
         _keineAelteren = false;
         var lauf = App.Protokoll.LetzterLauf();
         if (lauf is null)
         {
             // Keine Läufe (z. B. Einträge aus 0.10.0 ohne Lauf): die neuesten Einträge zeigen
-            foreach (var e in App.Protokoll.Neueste(Schritt)) _zeilen.Add(new ProtokollZeile(e));
-            _kopf.Text = _zeilen.Count == 0 ? "Noch keine Einträge. Starte auf der Übersicht einen Probelauf." : "Die neuesten Einträge.";
+            _zeilen = App.Protokoll.Neueste(Schritt).Select(e => new ProtokollZeile(e)).ToList();
+            _kopf.Text = _zeilen.Count == 0 ? "Noch keine Einträge. Sie entstehen beim nächsten Abruf." : "Die neuesten Einträge.";
         }
         else
         {
-            foreach (var e in App.Protokoll.EintraegeDesLaufs(lauf.Id)) _zeilen.Add(new ProtokollZeile(e));
-            _kopf.Text = $"Letzter Lauf: {lauf.Art} vom {ProtokollZeile.Lokal(lauf.Beginn)}, {lauf.Anzahl} Mails. Ältere Einträge lädst du mit dem Button unter der Liste nach.";
+            _zeilen = App.Protokoll.EintraegeDesLaufs(lauf.Id, Schritt).Select(e => new ProtokollZeile(e)).ToList();
+            _kopf.Text = $"Letzter Lauf: {lauf.Art} vom {ProtokollZeile.Lokal(lauf.Beginn)}, {lauf.Anzahl:N0} Einträge" + (lauf.Anzahl > Schritt ? $", die neuesten {Schritt} werden gezeigt" : "") + ". Ältere Einträge lädst du mit dem Button unter der Liste nach.";
         }
+        _tabelle.ItemsSource = _zeilen;
         Knopfstand();
     }
 
@@ -85,7 +85,12 @@ public sealed class ProtokollView : UserControl
     {
         var vor = _zeilen.Count == 0 ? long.MaxValue : _zeilen.Min(z => z.E.Id);
         var neu = App.Protokoll.Aeltere(vor, Schritt);
-        foreach (var e in neu) _zeilen.Add(new ProtokollZeile(e));
+        _zeilen = [.. _zeilen, .. neu.Select(e => new ProtokollZeile(e))];
+        var sortierung = _tabelle.Items.SortDescriptions.ToList();
+        var richtung = _tabelle.Columns.Select(c => c.SortDirection).ToList();
+        _tabelle.ItemsSource = _zeilen;
+        foreach (var sd in sortierung) _tabelle.Items.SortDescriptions.Add(sd);
+        for (var i = 0; i < richtung.Count; i++) _tabelle.Columns[i].SortDirection = richtung[i];
         _keineAelteren = neu.Count < Schritt;
         Knopfstand();
         if (neu.Count > 0) _tabelle.ScrollIntoView(_zeilen[^neu.Count]);

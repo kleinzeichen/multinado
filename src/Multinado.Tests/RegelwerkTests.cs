@@ -100,21 +100,6 @@ public class RegelwerkTests
     }
 
     [Fact]
-    public void Zusammenfuehren_nimmt_je_Ordner_lueckenlos_von_oben()
-    {
-        Multinado.Mail.PostfachMail M(string o, uint uid, int tageAlt) => new(o, uid, new MailKopf("a@b.de", "x", Jetzt.AddDays(-tageAlt)));
-        // UID 5 im Posteingang trägt ein uraltes Datum (z. B. gefälscht): sie darf nicht übersprungen werden
-        var inbox = new List<Multinado.Mail.PostfachMail> { M("INBOX", 6, 1), M("INBOX", 5, 400), M("INBOX", 4, 3) };
-        var spam = new List<Multinado.Mail.PostfachMail> { M("Spam", 9, 2), M("Spam", 8, 4) };
-        var e = Multinado.Mail.ImapDienst.Zusammenfuehren([inbox, spam], 3);
-        Assert.Equal(3, e.Count);
-        // UID 5 steht vor 4: der Posteingang wird nur bis 6 übernommen, 5 und 4 folgen beim Nachladen
-        Assert.Equal([6u], e.Where(m => m.Ordner == "INBOX").Select(m => m.Uid));
-        Assert.Equal([9u, 8u], e.Where(m => m.Ordner == "Spam").Select(m => m.Uid).OrderDescending());
-        Assert.Equal(5, Multinado.Mail.ImapDienst.Zusammenfuehren([inbox, spam], 10).Count);
-    }
-
-    [Fact]
     public void Alle_Bedingungen_muessen_passen()
     {
         var r = new Regel(1, "Kanzlei-Rundschreiben", [new Bedingung(Feld.AbsenderDomain, Vergleich.EndetMit, ["kanzlei.de"]), new Bedingung(Feld.AbmeldeLink, Vergleich.Enthaelt, [])], Kategorie.Newsletter);
@@ -143,9 +128,10 @@ public class RegelwerkTests
     [Fact]
     public void Klartext_ist_vollstaendig_und_eindeutig()
     {
-        Assert.Equal(Enum.GetValues<Kategorie>().Length, Klartext.Kategorien.Count);
+        Assert.Equal(Enum.GetValues<Behandlung>().Length, Klartext.Behandlungen.Count);
+        Assert.Equal(Enum.GetValues<Aktion>().Length, Klartext.Aktionen.Count);
         Assert.Equal(Enum.GetValues<Feld>().Length, Klartext.Felder.Count);
         Assert.Equal(Enum.GetValues<Vergleich>().Length, Klartext.Vergleiche.Count);
-        Assert.Equal(Klartext.Kategorien.Count, Klartext.Kategorien.Values.Distinct().Count());
+        Assert.Equal(Klartext.Behandlungen.Count, Klartext.Behandlungen.Values.Distinct().Count());
     }
 }

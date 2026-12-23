@@ -6,6 +6,26 @@ namespace Multinado.Data;
 /// </summary>
 public static class MigrationRunner
 {
+    static IEnumerable<string> Namen()
+    {
+        const string marke = ".Migrations.";
+        return typeof(MigrationRunner).Assembly.GetManifestResourceNames().Where(n => n.Contains(marke) && n.EndsWith(".sql"))
+            .Select(n => n[(n.IndexOf(marke, StringComparison.Ordinal) + marke.Length)..]);
+    }
+
+    /// <summary>Anzahl der noch nicht angewendeten Migrationen (0 bei aktueller Datenbank).</summary>
+    public static int Offen(Datenbank db)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name='_schema_migrationen'";
+        if (cmd.ExecuteScalar() is null) return Namen().Count();
+        cmd.CommandText = "SELECT dateiname FROM _schema_migrationen";
+        var bekannt = new HashSet<string>();
+        using (var r = cmd.ExecuteReader()) while (r.Read()) bekannt.Add(r.GetString(0));
+        return Namen().Count(n => !bekannt.Contains(n));
+    }
+
     public static IReadOnlyList<string> Anwenden(Datenbank db)
     {
         var angewendet = new List<string>();

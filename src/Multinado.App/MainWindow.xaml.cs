@@ -8,7 +8,7 @@ namespace Multinado.App;
 
 public partial class MainWindow : Window
 {
-    public static readonly string[] Bereiche = ["Übersicht", "Postfächer", "Regeln", "Protokoll", "Einstellungen", "Hilfe", "Info"];
+    public static readonly string[] Bereiche = ["Übersicht", "Postfächer", "Regeln", "Einordnungen", "Protokoll", "Einstellungen", "Hilfe", "Info"];
 
     UpdateManager? _updates;
     UpdateInfo? _updateInfo;
@@ -35,6 +35,17 @@ public partial class MainWindow : Window
         updateTimer.Tick += async (_, _) => await UpdatePruefenAsync();
         updateTimer.Start();
         Closed += (_, _) => HilfeFenster.Schliessen();
+        // Automatischer Abruf: kurz nach dem Start, danach im eingestellten Abstand
+        var abrufTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        var naechster = DateTime.Now.AddSeconds(3);
+        abrufTimer.Tick += async (_, _) =>
+        {
+            if (DateTime.Now < naechster || Abrufdienst.Laeuft) return;
+            naechster = DateTime.Now.AddMinutes(Math.Max(1, App.Einstellungen.Ganzzahl("abruf.intervall_minuten")));
+            if (App.Konten.Alle().Any(k => k.Aktiv)) await Abrufdienst.StartenAsync();
+        };
+        if (!Environment.GetCommandLineArgs().Any(a => a is "--selbsttest" or "--abruftest")) abrufTimer.Start();
+        ModusText.Text = "Beta · Multinado liest nur und verändert auf dem Mailserver nichts.";
     }
 
     public void Anzeigen(string bereich) => Navigation.SelectedItem = bereich;
@@ -46,6 +57,7 @@ public partial class MainWindow : Window
         "Übersicht" => new UebersichtView(),
         "Postfächer" => new PostfaecherView(),
         "Regeln" => new RegelnView(),
+        "Einordnungen" => new EinordnungenView(),
         "Protokoll" => new ProtokollView(),
         "Einstellungen" => new EinstellungenView(),
         "Hilfe" => new HilfeView(),
