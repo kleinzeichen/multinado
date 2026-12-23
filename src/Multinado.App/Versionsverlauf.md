@@ -1,5 +1,12 @@
 # Versionsverlauf
 
+## 0.15.1
+- Ohne „KI darf aufräumen“ setzt die KI auch keine Kennzeichen mehr auf dem Server, sie macht nur Vorschläge.
+- Zwei Postfächer können nicht mehr denselben Namen haben (sonst wären sie in der Übersicht nicht zu unterscheiden).
+- Sehr große oder kaputte HTML-Mails lassen die Textansicht nicht mehr hängen.
+- Liefert ein Server zu einzelnen Mails keine Daten, bleibt das Einlesen nicht mehr hängen.
+- Texte präzisiert: Fristen zählen ab dem Datum der Mail; geschützte und wichtige Mails werden nie *automatisch* verschoben.
+
 ## 0.15.0
 - **Mehr Schutz vor ungewolltem Löschen**: Kennzeichen wie „behalten“, die du nachträglich in einem anderen Mailprogramm setzt, wirken beim nächsten Abruf, auch im Papierkorb. Geschützte Mails im Papierkorb werden nie endgültig gelöscht.
 - Holst du eine Mail in einem anderen Mailprogramm aus dem Multinado-Papierkorb zurück, räumt Multinado sie nicht erneut auf („bleibt (von dir zurückgeholt)“).

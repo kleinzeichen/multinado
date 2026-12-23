@@ -28,7 +28,8 @@ public static class Bewertung
         if (einordnung.Regel is null && m.KiKategorieId is { } ki && kategorien.TryGetValue(ki, out var kat))
         {
             einordnung = new Einordnung(kat, null, null) { DurchKi = true };
-            if (!kiDarfAufraeumen && kat.Behandlung is Behandlung.Sofort or Behandlung.NachFrist)
+            // ohne „KI darf aufräumen“ verändert eine KI-Schätzung nichts auf dem Server (auch kein Kennzeichen)
+            if (!kiDarfAufraeumen && kat.Behandlung is Behandlung.Sofort or Behandlung.NachFrist or Behandlung.Markieren)
                 return new Entscheidung(Aktion.Behalten, einordnung, null);
         }
         var ergebnis = Regelwerk.Entscheiden(m.Kopf, einordnung, jetzt);

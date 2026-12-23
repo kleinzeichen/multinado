@@ -41,7 +41,7 @@ Die Kacheln oben zeigen, wie viele Mails jede Einordnung hat. Ein Klick filtert 
 Neue Postfächer stehen auf **Nur Vorschau**: Multinado zeigt dann nur, was es tun würde, und verändert auf dem Mailserver nichts. So kannst du die Regeln in Ruhe prüfen, am besten mit der Kachel **Wird aufgeräumt**. Passt alles, schaltest du unter „Postfächer“ beim Postfach **Nur Vorschau** aus. Ab dann räumt Multinado bei jedem Abruf auf:
 - Mails mit dem Ergebnis „in den Papierkorb“ kommen in den Ordner **Multinado-Papierkorb** auf dem Mailserver. Den Ordner siehst du auch in deinem normalen Mailprogramm.
 - Dort werden sie nach der Frist aus den Einstellungen (Standard 30 Tage) **endgültig gelöscht**.
-- Geschützte und wichtige Mails werden nie verschoben. Multinado markiert nichts als gelesen und löscht nie direkt aus dem Posteingang.
+- Geschützte und wichtige Mails werden nie automatisch verschoben (nur, wenn du es per Rechtsklick ausdrücklich verlangst). Multinado markiert nichts als gelesen und löscht nie direkt aus dem Posteingang.
 
 ## Papierkorb, zurückholen und leeren
 Bei Postfächern, die aufräumen, hat der Rechtsklick zusätzlich:
@@ -121,7 +121,7 @@ Eine Einordnung ist ein Fach, in das Regeln Mails sortieren. Zu jedem Fach gehö
 ## Was passieren kann
 - **vorlegen (wichtig)**: Die Mail bleibt im Posteingang und erscheint in der Übersicht unter **Wichtig offen**.
 - **schützen (nie anfassen)**: Die Mail wird nie verschoben oder gelöscht, egal was spätere Regeln sagen.
-- **nach Frist in den Papierkorb**: Die Mail bleibt so viele Tage nach dem Eingang sichtbar, dann kommt sie in den Multinado-Papierkorb.
+- **nach Frist in den Papierkorb**: Die Mail bleibt so viele Tage nach ihrem Datum sichtbar, dann kommt sie in den Multinado-Papierkorb.
 - **sofort in den Papierkorb**: Die Mail kommt beim nächsten Durchgang in den Multinado-Papierkorb.
 - **nur markieren**: Die Mail wird nur gekennzeichnet und nie verschoben oder gelöscht. Bei Postfächern, die aufräumen, bekommt sie auf dem Server das Kennzeichen „SpamVerdacht“ (bei Gmail ein Label, sonst ein Schlagwort; erlaubt der Server keine Schlagwörter, ein Fähnchen). So findest du sie in jedem Mailprogramm.
 - **nichts tun**: Die Mail bleibt einfach liegen. Nützlich für Ausnahmen.
@@ -208,7 +208,7 @@ Multinado prüft beim Start selbst, ob eine neue Version bereitliegt. Dann ersch
         [
             ("Name", "Kurzer Name des Fachs, z. B. „Vereinspost“. Erscheint in den Regeln, in den Kacheln der Übersicht und im Protokoll."),
             ("Was passiert", "Was mit Mails dieser Einordnung geschieht: vorlegen, schützen, nach Frist oder sofort in den Papierkorb, nur markieren oder nichts tun. Siehe Hilfe „Einordnungen“."),
-            ("Frist (Tage)", "Nur bei „nach Frist in den Papierkorb“: so viele Tage nach dem Eingang bleibt die Mail sichtbar. Eine Regel kann eine eigene Frist haben, die dann Vorrang hat."),
+            ("Frist (Tage)", "Nur bei „nach Frist in den Papierkorb“: so viele Tage nach dem Datum der Mail bleibt die Mail sichtbar. Eine Regel kann eine eigene Frist haben, die dann Vorrang hat."),
             ("Reihenfolge", "Platz in den Auswahllisten und Kacheln. Kleinere Zahlen stehen weiter vorn. Auf die Wirkung der Regeln hat das keinen Einfluss."),
             ("Wofür", "Welche Mails gemeint sind, in einem Satz. Hilft dir beim Wiedererkennen und der KI beim Zuordnen unklarer Mails."),
         ],
@@ -220,7 +220,7 @@ Multinado prüft beim Start selbst, ob eine neue Version bereitliegt. Dann ersch
             ("Vergleich", "Wie der Suchbegriff passen muss: „enthält“ findet ihn irgendwo, „ist genau“ verlangt völlige Gleichheit, „beginnt mit“ und „endet mit“ prüfen Anfang und Ende. Bei Domains trifft „endet mit bank.de“ auch post.bank.de, aber nicht meinebank.de. Groß- und Kleinschreibung spielt keine Rolle."),
             ("Suchbegriffe", "Ein Begriff pro Zeile. Die Regel greift, sobald einer davon passt. Beim Abmeldelink sind keine Begriffe nötig; beim Spam-Ordner sind es die Domains bekannter Absender."),
             ("Einordnung", "In welches Fach passende Mails kommen. Was dann geschieht, steht hinter dem Namen, z. B. „Newsletter – nach 3 Tagen in den Papierkorb“. Die Liste bearbeitest du auf der Seite „Einordnungen“."),
-            ("Eigene Frist (Tage)", "Nur bei Einordnungen mit Frist: so viele Tage nach dem Eingang bleibt die Mail sichtbar. Leer lassen, dann gilt die Frist der Einordnung."),
+            ("Eigene Frist (Tage)", "Nur bei Einordnungen mit Frist: so viele Tage nach dem Datum der Mail bleibt die Mail sichtbar. Leer lassen, dann gilt die Frist der Einordnung."),
             ("Reihenfolge", "Platz der Regel in der Liste. Die Liste wird von oben nach unten geprüft, die erste passende Regel entscheidet. Kleinere Zahlen stehen weiter oben. Neue Regeln stehen zunächst am Ende; soll eine Regel auch Newsletter oder Unerwünschtes übersteuern, gib ihr eine kleinere Zahl als diesen Regeln. Tipp: in Zehnerschritten nummerieren, dann passt später eine Regel dazwischen."),
             ("Regel ist eingeschaltet", "Ausgeschaltete Regeln bleiben gespeichert, werden aber nicht angewendet."),
         ],

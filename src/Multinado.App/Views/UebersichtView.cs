@@ -28,6 +28,7 @@ public sealed class MailZeile(GespeicherteMail m, string postfach, Entscheidung 
         Aktion.Vorlegen when M.Erledigt => "erledigt",
         Aktion.Behalten when E.Einordnung.VomNutzerZurueck => "bleibt (von dir zurückgeholt)",
         Aktion.Behalten when E.Einordnung.DurchKi && E.Einordnung.Kategorie.Behandlung is Behandlung.Sofort or Behandlung.NachFrist => "bleibt (KI-Vorschlag: aufräumen)",
+        Aktion.Behalten when E.Einordnung.DurchKi && E.Einordnung.Kategorie.Behandlung == Behandlung.Markieren => "bleibt (KI-Vorschlag: markieren)",
         _ => Klartext.Aktionen[E.Aktion],
     };
     public bool OffenWichtig => E.Aktion == Aktion.Vorlegen && !M.Erledigt;

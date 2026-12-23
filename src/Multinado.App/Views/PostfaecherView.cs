@@ -144,6 +144,8 @@ public sealed class PostfaecherView : UserControl
                     || !string.Equals(neu.Benutzer.Trim(), k.Benutzer, StringComparison.OrdinalIgnoreCase) || neu.ImapPort != k.ImapPort);
                 if (anderesPostfach && Abrufdienst.Laeuft) { ergebnis.Text = "Gerade läuft ein Abruf. Bitte warte, bis er fertig ist, oder halte ihn auf der Übersicht an, und speichere dann."; return; }
                 // Wechsel in den Aufräum-Modus, oder ein anderes Postfach (Server, Benutzer, Port) bei eingeschaltetem Aufräumen: immer bestätigen lassen
+                if (App.Konten.Alle().Any(x => x.Id != k.Id && string.Equals(x.Name.Trim(), neu.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+                { ergebnis.Text = "Es gibt schon ein Postfach mit diesem Namen. Bitte wähle einen anderen Namen, damit du die Postfächer in der Übersicht unterscheiden kannst."; return; }
                 if (!neu.Vorschau && (k.Vorschau || anderesPostfach) && !AufraeumenBestaetigen(k.Id == 0 || anderesPostfach ? null : k)) { vorschau.IsChecked = true; return; }
                 App.Konten.Speichern(neu);
                 // anderer Server oder Benutzer = anderes Postfach: eingelesenen Bestand verwerfen, er wird neu eingelesen
@@ -175,7 +177,7 @@ public sealed class PostfaecherView : UserControl
         return Meldung.Zeigen("Aufräumen einschalten?",
             "Ab jetzt verschiebt Multinado in diesem Postfach bei jedem Abruf alle Mails, die nach deinen Regeln aufgeräumt werden, in den Ordner „Multinado-Papierkorb“ auf dem Mailserver. " +
             (tage > 0 ? $"Dort werden sie nach {tage} Tagen endgültig gelöscht. " : "Dort bleiben sie, bis du den Papierkorb leerst (automatisches Löschen ist in den Einstellungen ausgeschaltet). ") +
-            "Bis dahin kannst du jede Mail per Rechtsklick in der Übersicht zurückholen. Geschützte und wichtige Mails werden nie verschoben." + stand +
+            "Bis dahin kannst du jede Mail per Rechtsklick in der Übersicht zurückholen. Geschützte und wichtige Mails werden nie automatisch verschoben." + stand +
             "\n\nPrüfe vorher in der Übersicht unter „Wird aufgeräumt“, ob die Regeln stimmen.",
             Meldung.Art.Warnung, null, null, 1, "Aufräumen einschalten", "Abbrechen").Button == 0;
     }

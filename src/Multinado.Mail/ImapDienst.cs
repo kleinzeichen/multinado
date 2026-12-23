@@ -180,11 +180,21 @@ public static class ImapDienst
     /// <summary>Sehr einfache HTML-zu-Text-Wandlung für die Textansicht (keine Skripte, keine Bilder, keine Nachladungen).</summary>
     public static string HtmlZuText(string html)
     {
-        var s = System.Text.RegularExpressions.Regex.Replace(html, @"<(script|style|head)[^>]*>.*?</\1>", "", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"<\s*(br|/p|/div|/tr|/h\d|/li)\s*/?>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        s = System.Text.RegularExpressions.Regex.Replace(s, "<[^>]+>", "");
-        s = System.Net.WebUtility.HtmlDecode(s);
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"[ \t]+\n", "\n");
-        return System.Text.RegularExpressions.Regex.Replace(s, @"\n{3,}", "\n\n").Trim();
+        // Zeitgrenze: eine riesige, absichtlich kaputte HTML-Mail darf die Ansicht nicht einfrieren
+        var zeit = TimeSpan.FromSeconds(2);
+        const System.Text.RegularExpressions.RegexOptions ic = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+        try
+        {
+            var s = System.Text.RegularExpressions.Regex.Replace(html, @"<(script|style|head)[^>]*>.*?</\1>", "", System.Text.RegularExpressions.RegexOptions.Singleline | ic, zeit);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"<\s*(br|/p|/div|/tr|/h\d|/li)\s*/?>", "\n", ic, zeit);
+            s = System.Text.RegularExpressions.Regex.Replace(s, "<[^>]+>", "", ic, zeit);
+            s = System.Net.WebUtility.HtmlDecode(s);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"[ \t]+\n", "\n", ic, zeit);
+            return System.Text.RegularExpressions.Regex.Replace(s, @"\n{3,}", "\n\n", ic, zeit).Trim();
+        }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            return "(Der Text dieser Mail ist zu umfangreich oder fehlerhaft aufgebaut, um ihn als reinen Text darzustellen.)";
+        }
     }
 }

@@ -1,6 +1,6 @@
 # Fachspezifikation Multinado
 
-Stand 2026-12-23 · Version 0.15.0 · Herausgeber kleinzeichen
+Stand 2026-12-23 · Version 0.15.1 · Herausgeber kleinzeichen
 Status: **Entwurf zur Freigabe.** Mit „Annahme“ markierte Punkte stammen aus den Klärfragen vom 2026-12-17 und sind von Olli noch nicht bestätigt. Fachliche Entscheidungen werden unten mit Datum festgehalten; bei Widerspruch gilt die jüngere.
 
 ## 1. Zweck
@@ -76,6 +76,7 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 | Ausführen: Verschieben in Multinado-Papierkorb, endgültiges Löschen nach Frist je Mail, Zurückholen, Button „Papierkorb leeren“, je Postfach scharf schaltbar (Gmail: nur Mails ohne weitere Labels) | 0.12.0 (nur mit Testpostfach geprüft) |
 | Spam-Verdacht auf dem Server kennzeichnen (Keyword/Gmail-Label „SpamVerdacht“, sonst Fähnchen) | 0.14.0 |
 | Nachträglich gesetzte Kennzeichen wirken (auch im Papierkorb); im anderen Mailprogramm zurückgeholte Mails bleiben | 0.15.0 |
+| KI ohne Aufräum-Erlaubnis kennzeichnet nichts; eindeutige Postfachnamen; robustes Einlesen | 0.15.1 |
 | Hintergrundbetrieb im Infobereich, Abruf alle n Minuten, Start mit Windows, nur ein Programmfenster (Annahme 7) | 0.12.0 |
 | Liste „Wichtig offen“, Hinweis im Infobereich bei neuen wichtigen Mails | 0.11.0/0.12.0 |
 | KI-Anbindung (Claude, ChatGPT, Gemini, lokale KI über Ollama) für Mails ohne passende Regel, mit Zustimmung (Annahme 4) | 0.13.0 |
@@ -89,14 +90,14 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 - Lesen immer nur lesend (`FolderAccess.ReadOnly`, kein Setzen von „gelesen“); schreibend nur für Verschieben, Kennzeichnen und Löschen bei Postfächern, die aufräumen.
 - Löschsicherheit (Annahme 6): zuerst nur Verschieben in den Multinado-Papierkorb (umkehrbar); endgültiges Löschen erst nach Frist. Neue Postfächer starten im Vorschau-Modus und müssen bewusst scharf geschaltet werden.
 - KI nur nach ausdrücklicher Zustimmung je Anbieter (auch für Ollama außerhalb dieses PCs); übertragen werden höchstens Absender, Betreff, ein auf 300 Zeichen gekürzter Textauszug sowie Namen und Beschreibungen der Einordnungen.
-- Absturzberichte (Programmfehler, keine Mails): Standard „Jedes Mal fragen“; Bericht wird vor dem Senden gezeigt, E-Mail-Adressen und Dateipfade werden entfernt; Ablage %LOCALAPPDATA%\Multinado\logs\absturz, Versand nur per POST an {basisUrl}/api/fehler.php; bis das Server-Skript antwortet, bleibt er im Postausgang.
+- Absturzberichte (Programmfehler, keine Mails): Standard „Jedes Mal fragen“; Bericht wird vor dem Senden gezeigt, E-Mail-Adressen und Dateipfade werden entfernt; Ablage <Datenordner>\logs\absturz (Standard %LOCALAPPDATA%\Multinado-Daten), Versand nur per POST an {basisUrl}/api/fehler.php; bis das Server-Skript antwortet, bleibt er im Postausgang.
 - KI-API-Schlüssel per DPAPI verschlüsselt in der DB (Typ „geheim“).
 - Papierkorb: automatisch gelöscht werden nur Mails, die die Frist erreicht haben; den ganzen Papierkorb leert nur der Nutzer per Button.
 - Protokoll speichert Absender und Betreff (für Nachvollziehbarkeit), keine Mailtexte; Nutzer kann es leeren.
 - CSV-Export schützt vor Formel-Injektion.
 
 ## 8. Technik
-C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–011), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF; Mail-Ansicht mit Bildern über Microsoft Edge WebView2, Skripte aus, nur Bilder werden nachgeladen), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung gegen https://multinado.email/releases/.
+C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–012), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF; Mail-Ansicht mit Bildern über Microsoft Edge WebView2, Skripte aus, nur Bilder werden nachgeladen), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung gegen https://multinado.email/releases/.
 
 ## 9. Offene Entscheidungen
 - Preismodell offen (Annahme 9).

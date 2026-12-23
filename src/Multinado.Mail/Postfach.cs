@@ -226,6 +226,7 @@ public static class Abgleich
         // Papierkorb zuerst (für die Löschfristen), dann Posteingang und Spam abwechselnd in Paketen
         offen = [.. offen.OrderBy(x => x.Ordner.Art == OrdnerArt.Papierkorb ? 0 : 1)];
         var neu = 0;
+        var geliefert = 0;
         var gesamtOffen = offen.Sum(x => x.Uids.Count);
         while (neu < maxNeu && offen.Any(x => x.Uids.Count > 0))
         {
@@ -237,11 +238,14 @@ public static class Abgleich
                 while (q.Count > 0 && paket.Count < Math.Min(Paket, maxNeu - neu)) paket.Add(q.Dequeue());
                 var koepfe = await v.KoepfeAsync(o.Name, o.Art == OrdnerArt.Spam, paket, ct).ConfigureAwait(false);
                 repo.Einfuegen(kontoId, koepfe, o.Art == OrdnerArt.Papierkorb, DateTimeOffset.Now);
+                // gezählt wird, was angefragt wurde (sonst endlose Schleife, wenn ein Server zu einer UID nie Daten liefert);
+                // nicht gelieferte UIDs bleiben unbekannt und werden beim nächsten Abruf erneut versucht
                 neu += paket.Count;
+                geliefert += koepfe.Count;
                 fortschritt?.Invoke(neu, gesamtOffen);
             }
         }
-        return new AbgleichErgebnis(neu, offen.Sum(x => x.Uids.Count), entfernt);
+        return new AbgleichErgebnis(geliefert, offen.Sum(x => x.Uids.Count), entfernt);
     }
 
     /// <summary>

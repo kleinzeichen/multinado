@@ -7,11 +7,11 @@ namespace Multinado.App;
 
 /// <summary>
 /// Entwickler-Selbsttest (Startparameter --selbsttest): baut jede Seite einmal auf, öffnet Hilfe,
-/// Impressum und Datenschutz und schreibt das Ergebnis nach %LOCALAPPDATA%\Multinado\selbsttest.txt.
+/// Impressum und Datenschutz und schreibt das Ergebnis nach %APPDATA%\Multinado\selbsttest.txt.
 /// </summary>
 internal static class Selbsttest
 {
-    /// <summary>Entwickler-Abruftest (--abruftest): liest alle aktiven Postfächer nur lesend ein und schreibt Dauer und Mengen nach abruftest.txt.</summary>
+    /// <summary>Entwickler-Abruftest (--abruftest): führt einen normalen Abruf aller aktiven Postfächer aus (bei Postfächern im Aufräum-Modus samt Aufräumen und KI) und schreibt Dauer und Mengen nach abruftest.txt.</summary>
     public static async void AbrufTesten()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
