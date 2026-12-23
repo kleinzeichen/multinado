@@ -23,8 +23,8 @@ internal static partial class Absturzdienst
     public static void Installieren(Application app)
     {
         app.DispatcherUnhandledException += (_, e) => { e.Handled = true; Melden(e.Exception); };
-        TaskScheduler.UnobservedTaskException += (_, e) => { e.SetObserved(); Speichern(Bericht(e.Exception)); };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Speichern(Bericht(ex)); };
+        TaskScheduler.UnobservedTaskException += (_, e) => { e.SetObserved(); Speichern(Bericht(e.Exception), Unangeboten); };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Speichern(Bericht(ex), Unangeboten); };
     }
 
     [GeneratedRegex(@"[\w.+-]+@[\w-]+\.[\w.-]+")] private static partial Regex MailMuster();
@@ -48,15 +48,18 @@ internal static partial class Absturzdienst
         .AppendLine(Anonymisieren(ex.ToString()))
         .ToString();
 
-    /// <summary>Nur lokal ablegen, ohne Rückfrage (für Fehler außerhalb des Hauptthreads).</summary>
-    public static void Ablegen(Exception ex) { try { Speichern(Bericht(ex)); } catch { } }
+    /// <summary>Fehler außerhalb der Oberfläche (Hintergrund, Hilfefenster, Prozessende): nur ablegen; beim nächsten Start wird nachgefragt.</summary>
+    public static void Ablegen(Exception ex) { try { Speichern(Bericht(ex), Unangeboten); } catch { } }
 
-    static string? Speichern(string bericht)
+    /// <summary>Vorsilbe für abgelegte Berichte, nach denen noch nicht gefragt wurde.</summary>
+    const string Unangeboten = "offen-";
+
+    static string? Speichern(string bericht, string vorsilbe = "")
     {
         try
         {
             Directory.CreateDirectory(Ordner);
-            var datei = Path.Combine(Ordner, $"absturz-{DateTime.Now:yyyyMMdd-HHmmss-fff}.txt");
+            var datei = Path.Combine(Ordner, $"{vorsilbe}absturz-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}"[..(vorsilbe.Length + 34)] + ".txt");
             File.WriteAllText(datei, bericht, Encoding.UTF8);
             return datei;
         }
@@ -117,6 +120,50 @@ internal static partial class Absturzdienst
             await OffeneSendenAsync();
         }
         catch { }
+    }
+
+    static bool s_anbietend;
+
+    /// <summary>
+    /// Beim Start: Berichte, die nur abgelegt wurden, einmal anbieten (je nach Einstellung fragen, immer senden oder nie).
+    /// Danach gelten sie als angeboten, egal wie entschieden wurde.
+    /// </summary>
+    public static void AbgelegteAnbieten()
+    {
+        if (s_anbietend || _dialogOffen) return;
+        s_anbietend = true;
+        try
+        {
+            if (!Directory.Exists(Ordner)) return;
+            var offen = Directory.GetFiles(Ordner, Unangeboten + "*.txt").OrderBy(f => f).ToList();
+            if (offen.Count == 0) return;
+            var modus = Modus();
+            var senden = modus == Immer;
+            if (modus == Fragen)
+            {
+                var vorschau = new TextBox
+                {
+                    Text = File.ReadAllText(offen[^1]), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Height = 150, FontSize = 12,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 10),
+                };
+                var antwort = Meldung.Zeigen($"{Produkt.Name} – Fehler im Hintergrund",
+                    (offen.Count == 1 ? "Seit dem letzten Start ist im Hintergrund ein Fehler aufgetreten." : $"Seit dem letzten Start sind im Hintergrund {offen.Count} Fehler aufgetreten.") +
+                    " Darf ein anonymer Bericht an den Hersteller gesendet werden? So sieht " + (offen.Count == 1 ? "er" : "der neueste") + " aus:",
+                    Meldung.Art.Frage, "Entscheidung merken (änderbar in den Einstellungen unter „Absturzberichte“)", vorschau, 1, "Senden", "Nicht senden");
+                senden = antwort.Button == 0;
+                if (antwort.Haken && antwort.Button >= 0)
+                    try { App.Einstellungen.Schreiben("fehlerbericht.modus", senden ? Immer : Nie); } catch { }
+            }
+            foreach (var f in offen)
+            {
+                var angeboten = Path.Combine(Ordner, Path.GetFileName(f)[Unangeboten.Length..]);
+                File.Move(f, angeboten, true);
+                if (senden) { Directory.CreateDirectory(Postausgang); File.Copy(angeboten, Path.Combine(Postausgang, Path.GetFileName(angeboten)), true); }
+            }
+            if (senden) _ = OffeneSendenAsync();
+        }
+        catch { }
+        finally { s_anbietend = false; }
     }
 
     public static async Task OffeneSendenAsync()

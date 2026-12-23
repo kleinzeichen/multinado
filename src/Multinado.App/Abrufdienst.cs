@@ -180,7 +180,7 @@ internal static class Abrufdienst
         {
             var st = $"{e.Einordnung.Kategorie.Name}|{e.Aktion}";
             if (st == m.Protokolliert) continue;
-            if (!k.Vorschau && e.Aktion is Aktion.InPapierkorb or Aktion.Loeschen) continue;   // trägt AufraeumenAsync ein, sobald es ausgeführt ist
+            if (!k.Vorschau && (e.Aktion is Aktion.InPapierkorb or Aktion.Loeschen || (e.Aktion == Aktion.Markieren && !m.Papierkorb && !Ausfuehrung.Markiert(m)))) continue;   // trägt AufraeumenAsync ein, sobald es ausgeführt ist
             neu.Add((k.Id, m.Kopf, e, k.Vorschau));
             staende.Add((m.Id, st));
         }
@@ -298,7 +298,8 @@ internal static class Abrufdienst
         var weg = paare.Where(p => !p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (p.Second.Aktion == Aktion.InPapierkorb || wegIds.Contains(p.First.Id))).ToList();
         var loeschen = paare.Where(p => p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (loeschIds.Contains(p.First.Id) || p.Second.Aktion == Aktion.Loeschen)).ToList();
         var zurueck = paare.Where(p => p.First.Papierkorb && zurueckIds.Contains(p.First.Id)).ToList();
-        if (weg.Count + loeschen.Count + zurueck.Count == 0) { Erledigt(); return ""; }
+        var markieren = paare.Where(p => !p.First.Papierkorb && p.Second.Aktion == Aktion.Markieren && !Ausfuehrung.Markiert(p.First) && !wegIds.Contains(p.First.Id)).ToList();
+        if (weg.Count + loeschen.Count + zurueck.Count + markieren.Count == 0) { Erledigt(); return ""; }
         Melden($"{k.Name}: räumt auf …");
         var entscheidung = paare.ToDictionary(p => p.First.Id, p => p.Second);
         var protokoll = App.Einstellungen.Wahrheit("protokoll.aktiv");
@@ -306,17 +307,20 @@ internal static class Abrufdienst
         void Paket(Aktion a, IReadOnlyList<GespeicherteMail> fertig)
         {
             s_geaendert = true;
-            foreach (var m in fertig) { s_zurueck.TryRemove(m.Id, out _); s_wegwerfen.TryRemove(m.Id, out _); s_loeschen.TryRemove(m.Id, out _); }
+            if (a != Aktion.Markieren)   // Markieren erledigt keinen Auftrag aus der Übersicht
+                foreach (var m in fertig) { s_zurueck.TryRemove(m.Id, out _); s_wegwerfen.TryRemove(m.Id, out _); s_loeschen.TryRemove(m.Id, out _); }
             if (!protokoll) return;
             s_lauf ??= App.Protokoll.NeuerLauf("Abruf");
             App.Protokoll.SchreibenViele(s_lauf, fertig.Select(m => (k.Id, m.Kopf,
                 a == Aktion.Zurueckgeholt ? new Entscheidung(a, entscheidung[m.Id].Einordnung, null) : entscheidung[m.Id] with { Aktion = a }, false)));
+            if (a == Aktion.Markieren) App.Mails.ProtokolliertSetzen(fertig.Select(m => (m.Id, $"{entscheidung[m.Id].Einordnung.Kategorie.Name}|{a}")).ToList());
         }
         AusfuehrErgebnis r;
         try
         {
             r = await Ausfuehrung.AusfuehrenAsync(v, App.Mails, k.Id, k.PapierkorbOrdner,
-                weg.Select(p => p.First).ToList(), loeschen.Select(p => p.First).ToList(), zurueck.Select(p => p.First).ToList(), ct, Darf, Paket);
+                weg.Select(p => p.First).ToList(), loeschen.Select(p => p.First).ToList(), zurueck.Select(p => p.First).ToList(), ct, Darf, Paket,
+                markieren.Select(p => p.First).ToList());
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -328,6 +332,8 @@ internal static class Abrufdienst
         if (r.Verschoben > 0) teile.Add($"{r.Verschoben:N0} in den Papierkorb verschoben");
         if (r.Geloescht > 0) teile.Add($"{r.Geloescht:N0} endgültig gelöscht");
         if (r.Zurueck > 0) teile.Add($"{r.Zurueck:N0} zurückgeholt");
+        if (r.MarkiertIds.Count > 0) teile.Add($"{r.MarkiertIds.Count:N0} als „{Ausfuehrung.Kennzeichen}“ gekennzeichnet");
+        if (r.MarkierFehler is not null) teile.Add($"Kennzeichnen abgelehnt vom Server: {r.MarkierFehler}");
         var nicht = weg.Count + loeschen.Count + zurueck.Count - r.Verschoben - r.Geloescht - r.Zurueck;
         if (nicht > 0) teile.Add($"{nicht:N0} übersprungen (der Server hat den Ordner neu nummeriert, oder die Mail trägt bei Gmail noch ein weiteres Label, z. B. Posteingang)");
         return teile.Count == 0 ? "" : ", " + string.Join(", ", teile);

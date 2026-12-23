@@ -85,8 +85,19 @@
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
-    <!-- TextBox / PasswordBox -->
+    <!-- TextBox / PasswordBox; eigenes Rechtsklick-Menü im App-Design (das eingebaute ist im dunklen Design kaum lesbar) -->
+    <ContextMenu x:Key="TextMenue" x:Shared="False">
+        <MenuItem Header="Ausschneiden" Command="ApplicationCommands.Cut"/>
+        <MenuItem Header="Kopieren" Command="ApplicationCommands.Copy"/>
+        <MenuItem Header="Einfügen" Command="ApplicationCommands.Paste"/>
+        <Separator/>
+        <MenuItem Header="Alles markieren" Command="ApplicationCommands.SelectAll"/>
+    </ContextMenu>
+    <ContextMenu x:Key="GeheimMenue" x:Shared="False">
+        <MenuItem Header="Einfügen" Command="ApplicationCommands.Paste"/>
+    </ContextMenu>
     <Style TargetType="TextBox">
+        <Setter Property="ContextMenu" Value="{StaticResource TextMenue}"/>
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
         <Setter Property="Background" Value="{StaticResource Flaeche}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Rand}"/>
@@ -111,6 +122,7 @@
         </Setter>
     </Style>
     <Style TargetType="PasswordBox">
+        <Setter Property="ContextMenu" Value="{StaticResource GeheimMenue}"/>
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
         <Setter Property="Background" Value="{StaticResource Flaeche}"/>
         <Setter Property="BorderBrush" Value="{StaticResource Rand}"/>

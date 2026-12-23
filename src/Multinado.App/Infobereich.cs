@@ -78,7 +78,9 @@ internal static class Infobereich
 
     public static void Zeigen(Window fenster)
     {
+        var warVersteckt = !fenster.IsVisible;
         fenster.Show();
+        if (warVersteckt) fenster.Dispatcher.BeginInvoke(Absturzdienst.AbgelegteAnbieten, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (fenster.WindowState == WindowState.Minimized) fenster.WindowState = WindowState.Normal;
         fenster.Activate();
     }

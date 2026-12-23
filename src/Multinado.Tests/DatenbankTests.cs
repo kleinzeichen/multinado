@@ -120,6 +120,21 @@ public sealed class DatenbankTests : IDisposable
     }
 
     [Fact]
+    public void Domain_Korrektur_laesst_Absender_Ausnahmen_derselben_Domain_vorgehen()
+    {
+        var repo = new RegelnRepository(_db);
+        var ausnahme = repo.Speichern(new Regel(0, "Chef", Feld.Absender, Vergleich.Gleich, ["chef@firma.de"], Kategorie.Wichtig, null, 999));
+        repo.HinterSchutzregelnEinreihen(ausnahme);
+        var domain = repo.Speichern(new Regel(0, "Firma weg", Feld.AbsenderDomain, Vergleich.EndetMit, ["firma.de"], Kategorie.Unerwuenscht, null, 999));
+        repo.HinterSchutzregelnEinreihen(domain);
+        var andere = repo.Speichern(new Regel(0, "Shop weg", Feld.AbsenderDomain, Vergleich.EndetMit, ["shop.de"], Kategorie.Unerwuenscht, null, 999));
+        repo.HinterSchutzregelnEinreihen(andere);
+        var namen = repo.Alle().Select(r => r.Name).ToList();
+        Assert.True(namen.IndexOf("Chef") < namen.IndexOf("Firma weg"));
+        Assert.Equal(1, namen.IndexOf("Shop weg"));   // ohne Ausnahme: ganz nach oben hinter die Schutzregel
+    }
+
+    [Fact]
     public void Bildfreigabe_fuer_Absender_und_Domain()
     {
         var repo = new BildFreigabeRepository(_db);

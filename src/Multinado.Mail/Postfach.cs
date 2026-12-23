@@ -28,6 +28,8 @@ public interface IPostfachVerbindung : IAsyncDisposable
     /// <summary>Löscht Mails endgültig. Wird nur für den Multinado-Papierkorb aufgerufen.</summary>
     /// <summary>Löscht endgültig und gibt die UIDs zurück, die tatsächlich gelöscht wurden (übersprungene fehlen).</summary>
     Task<IReadOnlyList<uint>> EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct);
+    /// <summary>Versieht Mails mit einem Kennzeichen (IMAP-Keyword, bei Gmail ein Label; erlaubt der Server keine eigenen Keywords: Fähnchen). Verschiebt und löscht nichts.</summary>
+    Task MarkierenAsync(string ordner, IReadOnlyList<uint> uids, string kennzeichen, CancellationToken ct);
 }
 
 /// <summary>IMAP-Umsetzung mit MailKit. Lesen immer nur lesend geöffnet (Mails bleiben ungelesen).</summary>
@@ -119,17 +121,31 @@ public sealed class ImapVerbindung : IPostfachVerbindung
             // Gmail-Papierkorb und nähme sie überall weg. Darum nur Mails löschen, die außer dem Multinado-Papierkorb kein Label tragen
             // (Ausnahme: das automatische „Wichtig“-Label von Gmail). Gmail selbst leert seinen Papierkorb nach 30 Tagen.
             var infos = await f.FetchAsync(ids, MessageSummaryItems.UniqueId | MessageSummaryItems.GMailLabels, ct);
-            var frei = infos.Where(i => i.GMailLabels is not null && i.GMailLabels.All(l => l is "\\Important" || string.Equals(l, ordner, StringComparison.OrdinalIgnoreCase)))
+            var frei = infos.Where(i => i.GMailLabels is not null && i.GMailLabels.All(l => l is "\\Important" || string.Equals(l, ordner, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(l, Ausfuehrung.Kennzeichen, StringComparison.OrdinalIgnoreCase)))
                 .Select(i => i.UniqueId).ToList();
             if (frei.Count == 0) return [];
             var trash = _client.GetFolder(SpecialFolder.Trash) ?? throw new InvalidOperationException("Gmail-Papierkorb nicht gefunden.");
             await f.MoveToAsync(frei, trash, ct);
             return frei.Select(u => u.Id).ToList();
         }
-        await f.AddFlagsAsync(ids, MessageFlags.Deleted, true, ct);
+        await f.StoreAsync(ids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted) { Silent = true }, ct);
         if ((_client.Capabilities & ImapCapabilities.UidPlus) != 0) await f.ExpungeAsync(ids, ct);
         else await f.ExpungeAsync(ct);   // nur im eigenen Multinado-Papierkorb
         return uids;
+    }
+
+    public async Task MarkierenAsync(string ordner, IReadOnlyList<uint> uids, string kennzeichen, CancellationToken ct)
+    {
+        if (uids.Count == 0) return;
+        var f = await OeffnenAsync(ordner, FolderAccess.ReadWrite, ct);
+        var ids = uids.Select(u => new UniqueId(f.UidValidity, u)).ToList();
+        if ((_client.Capabilities & ImapCapabilities.GMailExt1) != 0)
+            await f.StoreAsync(ids, new StoreLabelsRequest(StoreAction.Add, [kennzeichen]) { Silent = true }, ct);
+        else if (f.AcceptedFlags.HasFlag(MessageFlags.UserDefined) || f.PermanentKeywords.Contains(kennzeichen) || f.PermanentFlags.HasFlag(MessageFlags.UserDefined))
+            await f.StoreAsync(ids, new StoreFlagsRequest(StoreAction.Add, [kennzeichen]) { Silent = true }, ct);
+        else
+            await f.StoreAsync(ids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Flagged) { Silent = true }, ct);
     }
 }
 
@@ -191,6 +207,9 @@ public sealed record AusfuehrErgebnis(IReadOnlyList<long> VerschobenIds, IReadOn
     public int Verschoben => VerschobenIds.Count;
     public int Geloescht => GeloeschtIds.Count;
     public int Zurueck => ZurueckIds.Count;
+    public IReadOnlyList<long> MarkiertIds { get; init; } = [];
+    /// <summary>Meldung des Servers, wenn er das Kennzeichen abgelehnt hat.</summary>
+    public string? MarkierFehler { get; init; }
 }
 
 /// <summary>
@@ -201,11 +220,13 @@ public static class Ausfuehrung
 {
     public static async Task<AusfuehrErgebnis> AusfuehrenAsync(IPostfachVerbindung v, MailRepository repo, long kontoId, string papierkorbName,
         IReadOnlyCollection<GespeicherteMail> inPapierkorb, IReadOnlyCollection<GespeicherteMail> loeschen, IReadOnlyCollection<GespeicherteMail> zurueck,
-        CancellationToken ct, Func<bool>? darf = null, Action<Aktion, IReadOnlyList<GespeicherteMail>>? erledigt = null)
+        CancellationToken ct, Func<bool>? darf = null, Action<Aktion, IReadOnlyList<GespeicherteMail>>? erledigt = null,
+        IReadOnlyCollection<GespeicherteMail>? markieren = null)
     {
         // darf: vor jedem Paket erneut gefragt (z. B. ob das Postfach inzwischen auf „Nur Vorschau“ steht); erledigt: nach jedem Paket
         void Pruefen() { ct.ThrowIfCancellationRequested(); if (darf is not null && !darf()) throw new OperationCanceledException("Ausführen nicht mehr erlaubt."); }
-        List<long> verschoben = [], geloescht = [], zurueckgeholt = [];
+        List<long> verschoben = [], geloescht = [], zurueckgeholt = [], markiert = [];
+        string? MarkierFehler = null;
         var ordner = await v.OrdnerAsync(papierkorbName, ct).ConfigureAwait(false);
         var eingang = ordner.First(o => o.Art == OrdnerArt.Posteingang).Name;
         var korb = ordner.FirstOrDefault(o => o.Art == OrdnerArt.Papierkorb)?.Name;
@@ -217,6 +238,25 @@ public static class Ausfuehrung
             var stand = repo.Stand(kontoId, o);
             var (validity, _) = await v.UidsAsync(o, ct).ConfigureAwait(false);
             return gueltig[o] = stand is not null && stand.UidValidity == validity;
+        }
+        // Markieren zuerst: verändert nichts an Ort und Bestand der Mails
+        foreach (var gruppe in (markieren ?? []).Where(m => m.KontoId == kontoId && !m.Papierkorb && !Markiert(m)).GroupBy(m => m.Ordner))
+        {
+            if (!await Gueltig(gruppe.Key).ConfigureAwait(false)) continue;
+            foreach (var paket in gruppe.Chunk(Abgleich.Paket))
+            {
+                Pruefen();
+                try { await v.MarkierenAsync(gruppe.Key, paket.Select(m => m.Uid).ToList(), Kennzeichen, ct).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is MailKit.Net.Imap.ImapCommandException or InvalidOperationException or NotSupportedException)
+                {
+                    // Server lehnt das Kennzeichen ab: nicht das ganze Aufräumen daran scheitern lassen
+                    MarkierFehler = ex.Message;
+                    continue;
+                }
+                repo.KennzeichenErgaenzen(paket.Select(m => m.Id), Kennzeichen);
+                markiert.AddRange(paket.Select(m => m.Id));
+                erledigt?.Invoke(Aktion.Markieren, paket);
+            }
         }
         var zuVerschieben = inPapierkorb.Where(m => m.KontoId == kontoId && !m.Papierkorb && m.Ordner != korb).ToList();
         if (zuVerschieben.Count > 0)
@@ -255,6 +295,12 @@ public static class Ausfuehrung
                 erledigt?.Invoke(Aktion.Zurueckgeholt, paket);
             }
         }
-        return new AusfuehrErgebnis(verschoben, geloescht, zurueckgeholt);
+        return new AusfuehrErgebnis(verschoben, geloescht, zurueckgeholt) { MarkiertIds = markiert, MarkierFehler = MarkierFehler };
     }
+
+    /// <summary>Kennzeichen für „Spam-Verdacht: nur markieren“ (wie im Vorläufer-Skript als Label „SpamVerdacht“).</summary>
+    public const string Kennzeichen = "SpamVerdacht";
+
+    /// <summary>Trägt die Mail das Kennzeichen schon (dann nicht erneut markieren)?</summary>
+    public static bool Markiert(GespeicherteMail m) => (m.Kopf.Kennzeichen ?? []).Any(k => k.Equals(Kennzeichen, StringComparison.OrdinalIgnoreCase));
 }

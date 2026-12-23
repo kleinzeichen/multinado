@@ -161,6 +161,16 @@ public sealed class MailRepository(Datenbank db)
         t.Commit();
     }
 
+    /// <summary>Ergänzt lokal ein Kennzeichen (nach dem Markieren auf dem Server), damit nicht erneut markiert wird.</summary>
+    public void KennzeichenErgaenzen(IEnumerable<long> ids, string kennzeichen)
+    {
+        using var c = db.Oeffnen();
+        using var t = c.BeginTransaction();
+        using var cmd = c.Befehl("UPDATE mail SET kennzeichen = CASE WHEN kennzeichen = '' THEN $k ELSE kennzeichen || char(10) || $k END WHERE id = $id", ("$k", kennzeichen), ("$id", 0L));
+        foreach (var id in ids) { cmd.Parameters["$id"].Value = id; cmd.ExecuteNonQuery(); }
+        t.Commit();
+    }
+
     /// <summary>Fehlversuch der KI für diese Mails zählen (ki_gefragt -1, -2 …); ab dem dritten gilt die Mail als gefragt, damit ein kaputter Stapel nicht ewig Kosten verursacht.</summary>
     public void KiFehlversuch(IEnumerable<long> ids)
     {

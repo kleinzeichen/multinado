@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 0.14.0
+- **Spam-Verdacht** wird bei Postfächern, die aufräumen, auf dem Server gekennzeichnet („SpamVerdacht“, bei Gmail als Label) und nie verschoben oder gelöscht.
+- **Mail speichern (.eml)** und **Anhänge speichern** in der Mail-Ansicht, z. B. für Rechnungen und die Ablage.
+- **Regeln**: Absender- und Domainlisten aus CSV, TXT oder Excel importieren; alle Regeln als Excel-Tabelle exportieren.
+- Eine Domain-Korrektur reiht sich hinter frühere Ausnahmen für einzelne Absender derselben Domain ein, damit diese weiter gelten.
+- Textfelder haben ein eigenes Rechtsklick-Menü im Design der App (Ausschneiden, Kopieren, Einfügen, Alles markieren).
+- Fehler im Hintergrund werden beim nächsten Start einmal zum Senden angeboten.
+
 ## 0.13.0
 - **KI-Anbindung**: Mit eigenem Konto bei Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google) oder einer lokalen KI (Ollama) ordnet Multinado Mails ein, auf die keine Regel passt. Regeln gehen immer vor; KI-Einordnungen sind in der Übersicht mit „(KI)“ gekennzeichnet. Ohne „KI darf aufräumen“ bleiben KI-Vorschläge zum Aufräumen nur Vorschläge.
 - Vor dem ersten Einsatz eines Cloud-Anbieters fragt Multinado nach deiner Zustimmung. Übermittelt werden nur Absender, Betreff und die ersten 300 Zeichen.

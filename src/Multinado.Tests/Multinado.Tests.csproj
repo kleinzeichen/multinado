@@ -10,6 +10,8 @@
     <ProjectReference Include="..\Multinado.Domain\Multinado.Domain.csproj" />
     <ProjectReference Include="..\Multinado.Data\Multinado.Data.csproj" />
     <ProjectReference Include="..\Multinado.Mail\Multinado.Mail.csproj" />
+    <ProjectReference Include="..\Multinado.Import\Multinado.Import.csproj" />
+    <ProjectReference Include="..\Multinado.Export\Multinado.Export.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

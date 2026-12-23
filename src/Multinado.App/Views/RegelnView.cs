@@ -2,7 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.IO;
 using Multinado.Domain;
+using Multinado.Export;
+using Multinado.Import;
 
 namespace Multinado.App.Views;
 
@@ -41,7 +44,9 @@ public sealed class RegelnView : UserControl
             UiHelfer.Knopf("Bearbeiten …", (_, _) => { if (_tabelle.SelectedItem is RegelZeile z) Oeffnen(z.Regel); }, true),
             UiHelfer.Knopf("Einordnungen …", (_, _) => (App.Hauptfenster as MainWindow)?.Anzeigen("Einordnungen"), true),
             UiHelfer.Knopf("Löschen", (_, _) => Loeschen(), true),
-            _alle));
+            _alle,
+            UiHelfer.Knopf("Liste importieren …", (_, _) => Importieren(), true),
+            UiHelfer.Knopf("Regeln exportieren …", (_, _) => Exportieren(), true)));
         _alle.ToolTip = "Schaltet alle Regeln auf einmal ein oder aus. Einzelne Regeln schaltest du mit dem Haken in der Spalte „Aktiv“.";
         var haken = new FrameworkElementFactory(typeof(CheckBox));
         haken.SetBinding(ToggleButton.IsCheckedProperty, new Binding("Aktiv") { Mode = BindingMode.OneWay });
@@ -80,6 +85,70 @@ public sealed class RegelnView : UserControl
     {
         App.Regeln.AlleAktivSetzen(!_alleAn);
         Laden();
+    }
+
+    static bool Zeigen(Microsoft.Win32.CommonDialog d) => (UiHelfer.Besitzer() is { } b ? d.ShowDialog(b) : d.ShowDialog()) == true;
+
+    /// <summary>Absender- und Domainlisten aus CSV/TXT/XLSX als Regeln übernehmen (je eine Regel für Adressen und für Domains).</summary>
+    void Importieren()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Absender- oder Domainliste importieren", Filter = "Listen (*.csv;*.txt;*.xlsx)|*.csv;*.txt;*.xlsx|Alle Dateien (*.*)|*.*" };
+        if (!Zeigen(dlg)) return;
+        ImportListe liste;
+        try { liste = ListenImport.Lesen(dlg.FileName); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Xml.XmlException)
+        {
+            UiHelfer.Fehler("Die Datei konnte nicht gelesen werden: " + ex.Message);
+            return;
+        }
+        if (liste.Adressen.Count + liste.Domains.Count == 0)
+        {
+            UiHelfer.Info("In der Datei wurden keine Mailadressen oder Domains gefunden. Erwartet wird je Zelle oder Zeile ein Eintrag, z. B. „info@shop.de“ oder „shop.de“.");
+            return;
+        }
+        var kategorien = App.Kategorien.Alle();
+        var auswahl = UiHelfer.Auswahl(kategorien.Select(k => k.Anzeige), kategorien.FirstOrDefault(k => k.Behandlung == Behandlung.Vorlegen)?.Anzeige);
+        auswahl.MinWidth = 360; auswahl.Margin = new Thickness(0, 4, 0, 8);
+        var zusatz = new StackPanel();
+        zusatz.Children.Add(new TextBlock { Text = "Diese Mails einordnen als:" });
+        zusatz.Children.Add(auswahl);
+        var beispiele = string.Join(", ", liste.Adressen.Concat(liste.Domains).Take(5)) + (liste.Adressen.Count + liste.Domains.Count > 5 ? " …" : "");
+        var antwort = Meldung.Zeigen("Liste importieren",
+            $"Gefunden: {liste.Adressen.Count:N0} Mailadressen und {liste.Domains.Count:N0} Domains" + (liste.Uebersprungen > 0 ? $" ({liste.Uebersprungen:N0} Einträge übersprungen, z. B. Überschriften)" : "") +
+            $".\nBeispiele: {beispiele}\n\nMultinado legt dafür " + (liste.Adressen.Count > 0 && liste.Domains.Count > 0 ? "zwei Regeln" : "eine Regel") +
+            " direkt hinter den Schutzregeln an. Du kannst sie danach wie jede andere Regel bearbeiten, verschieben oder löschen.",
+            Meldung.Art.Frage, null, zusatz, 1, "Regeln anlegen", "Abbrechen");
+        if (antwort.Button != 0 || auswahl.SelectedIndex < 0) return;
+        var kategorie = kategorien[auswahl.SelectedIndex];
+        var frei = liste.Domains.Where(MailAnsicht.Freemail.Contains).ToList();
+        if (frei.Count > 0 && kategorie.Behandlung is Behandlung.Sofort or Behandlung.NachFrist &&
+            Meldung.Zeigen("Freemail-Domains in der Liste",
+                $"Die Liste enthält Domains großer Mailanbieter ({string.Join(", ", frei)}). Eine Regel dafür träfe alle Absender dort, auch Freunde, Kunden und Behörden, und würde ihre Mails in den Papierkorb legen.\n\nDiese Domains weglassen?",
+                Meldung.Art.Warnung, null, null, 0, "Weglassen", "Trotzdem übernehmen").Button != 1)
+            liste = liste with { Domains = [.. liste.Domains.Except(frei)] };
+        if (liste.Adressen.Count + liste.Domains.Count == 0) return;
+        var name = Path.GetFileNameWithoutExtension(dlg.FileName);
+        if (name.Length > 40) name = name[..40];
+        if (liste.Domains.Count > 0)
+            App.Regeln.HinterSchutzregelnEinreihen(App.Regeln.Speichern(new Regel(0, $"Import {name}: Domains", Feld.AbsenderDomain, Vergleich.EndetMit, liste.Domains, kategorie, null, 9999)));
+        if (liste.Adressen.Count > 0)
+            App.Regeln.HinterSchutzregelnEinreihen(App.Regeln.Speichern(new Regel(0, $"Import {name}: Absender", Feld.Absender, Vergleich.Gleich, liste.Adressen, kategorie, null, 9999)));
+        Laden();
+        UiHelfer.Info("Erledigt. Die neuen Regeln stehen oben in der Liste, direkt hinter den Schutzregeln. Sie wirken ab dem nächsten Abruf.");
+    }
+
+    void Exportieren()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Regeln exportieren", FileName = $"Multinado-Regeln {DateTime.Now:yyyy-MM-dd}.xlsx", Filter = "Excel-Tabelle (*.xlsx)|*.xlsx", DefaultExt = ".xlsx", AddExtension = true };
+        if (!Zeigen(dlg)) return;
+        try
+        {
+            var zeilen = App.Regeln.Alle().Select(r => new RegelZeile(r)).Select(z => (IReadOnlyList<string>)
+                [z.Reihenfolge.ToString(), z.Aktiv ? "ja" : "nein", z.Name, z.Bedingung, z.Einordnung, z.Frist]);
+            XlsxExport.Schreiben(dlg.FileName, "Regeln", ["Reihenfolge", "Aktiv", "Name", "Wenn …", "… dann", "Frist"], zeilen);
+            UiHelfer.Info($"Gespeichert: {dlg.FileName}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { UiHelfer.Fehler("Die Datei konnte nicht gespeichert werden: " + ex.Message); }
     }
 
     void Loeschen()

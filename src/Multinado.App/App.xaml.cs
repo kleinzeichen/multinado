@@ -54,6 +54,7 @@ public partial class App : Application
             else
             {
                 _ = Absturzdienst.OffeneSendenAsync();
+                if (!hintergrund) haupt.Dispatcher.BeginInvoke(Absturzdienst.AbgelegteAnbieten, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 if (Bootstrap.StartHinweis is { } hinweis)
                     haupt.Dispatcher.BeginInvoke(() => { Infobereich.Zeigen(haupt); Views.UiHelfer.Info(hinweis); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }

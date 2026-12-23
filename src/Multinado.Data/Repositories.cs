@@ -222,7 +222,15 @@ public sealed class RegelnRepository(Datenbank db)
         var regel = alle.Single(r => r.Id == id);
         var rest = alle.Where(r => r.Id != id).ToList();
         var schutz = rest.TakeWhile(r => r.Kategorie.Behandlung == Behandlung.Schuetzen).Count();
-        rest.Insert(schutz, regel);
+        // Domain-Regel: frühere Ausnahmen für einzelne Absender derselben Domain sollen weiter vorgehen, also dahinter einreihen
+        var domains = regel.Bedingungen.Where(b => b.Feld == Feld.AbsenderDomain).SelectMany(b => b.Werte).Select(d => d.Trim().TrimStart('@').ToLowerInvariant()).Where(d => d.Length > 0).ToList();
+        var ziel = schutz;
+        if (domains.Count > 0)
+            for (var i = 0; i < rest.Count; i++)
+                if (rest[i].Bedingungen.Any(b => b.Feld == Feld.Absender && b.Werte.Any(w => domains.Any(d =>
+                        w.EndsWith("@" + d, StringComparison.OrdinalIgnoreCase) || w.EndsWith("." + d, StringComparison.OrdinalIgnoreCase)))))
+                    ziel = Math.Max(ziel, i + 1);
+        rest.Insert(ziel, regel);
         using var c = db.Oeffnen();
         using var t = c.BeginTransaction();
         for (var i = 0; i < rest.Count; i++)

@@ -53,6 +53,18 @@ sealed class TestPostfach : IPostfachVerbindung
         return Task.CompletedTask;
     }
 
+    public List<string> Markierungen = [];
+    public Task MarkierenAsync(string ordner, IReadOnlyList<uint> uids, string kennzeichen, CancellationToken ct)
+    {
+        foreach (var u in uids)
+        {
+            var m = Ordnerliste[ordner].Mails[u];
+            Ordnerliste[ordner].Mails[u] = m with { Kennzeichen = [.. m.Kennzeichen ?? [], kennzeichen] };
+            Markierungen.Add($"{ordner}:{u}");
+        }
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<uint>> EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
     {
         foreach (var u in uids) { Loeschungen.Add($"{ordner}:{u}"); Ordnerliste[ordner].Mails.Remove(u); }
@@ -285,5 +297,26 @@ public sealed class PostfachTests : IDisposable
         Assert.Equal([Abgleich.Paket], pakete);
         Assert.Equal(450 - Abgleich.Paket, p.Ordnerliste["INBOX"].Mails.Count);
         Assert.Equal(450 - Abgleich.Paket, _mails.Alle(_konto).Count);
+    }
+
+    [Fact]
+    public async Task Spamverdacht_wird_einmal_gekennzeichnet_und_nie_verschoben()
+    {
+        var p = new TestPostfach();
+        p.Ordnerliste["Spam"].Ablegen(M("info@paypal.de", "Konto"));
+        p.Ordnerliste["INBOX"].Ablegen(M("a@b.de", "Hallo"));
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        var spam = _mails.Alle(_konto).Where(m => m.Ordner == "Spam").ToList();
+        var r = await Ausfuehrung.AusfuehrenAsync(p, _mails, _konto, Korb, [], [], [], default, markieren: spam);
+        Assert.Single(r.MarkiertIds);
+        Assert.Single(p.Markierungen);
+        Assert.Single(p.Ordnerliste["Spam"].Mails);
+        Assert.False(p.Ordnerliste.ContainsKey(Korb));
+        // lokal vermerkt: beim nächsten Mal nicht erneut
+        var nochmal = _mails.Alle(_konto).Where(m => m.Ordner == "Spam").ToList();
+        Assert.True(Ausfuehrung.Markiert(nochmal[0]));
+        r = await Ausfuehrung.AusfuehrenAsync(p, _mails, _konto, Korb, [], [], [], default, markieren: nochmal);
+        Assert.Empty(r.MarkiertIds);
+        Assert.Single(p.Markierungen);
     }
 }

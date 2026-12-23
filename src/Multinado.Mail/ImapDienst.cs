@@ -19,6 +19,10 @@ public sealed record MailInhalt(string Von, string An, string Betreff, DateTimeO
     /// <summary>Reine Absenderadresse (für Bild-Freigaben).</summary>
     public string Absender { get; init; } = "";
     public string AbsenderDomain => Absender.Contains('@') ? Absender[(Absender.LastIndexOf('@') + 1)..].ToLowerInvariant() : "";
+    /// <summary>Die ganze Mail im Originalformat (zum Speichern als .eml).</summary>
+    public byte[] Roh { get; init; } = [];
+    /// <summary>Anhänge: Dateiname und Inhalt.</summary>
+    public IReadOnlyList<(string Name, byte[] Inhalt)> Anhaenge { get; init; } = [];
 }
 
 /// <summary>
@@ -111,7 +115,31 @@ public static class ImapDienst
         await client.DisconnectAsync(true, ct);
         var text = m.TextBody ?? (m.HtmlBody is { } h ? HtmlZuText(h) : "");
         var absender = m.From.Mailboxes.FirstOrDefault()?.Address ?? "";
-        return new MailInhalt(m.From.ToString(), m.To.ToString(), m.Subject ?? "", m.Date, text, m.HtmlBody is { } html ? EingebetteteBilder(m, html) : null) { Absender = absender };
+        using var roh = new MemoryStream();
+        await m.WriteToAsync(roh, ct);
+        var anhaenge = new List<(string, byte[])>();
+        foreach (var teil in m.BodyParts)
+        {
+            if (teil is MessagePart mp && mp.Message is not null)   // weitergeleitete Mail
+            {
+                using var ms = new MemoryStream();
+                await mp.Message.WriteToAsync(ms, ct);
+                var mname = mp.ContentDisposition?.FileName ?? DateinameAusText(mp.Message.Subject ?? "", "Weitergeleitete Mail");
+                if (!mname.EndsWith(".eml", StringComparison.OrdinalIgnoreCase)) mname += ".eml";
+                anhaenge.Add((mname, ms.ToArray()));
+            }
+            else if (teil is MimePart p && !(p is TextPart && string.IsNullOrEmpty(p.FileName)))
+            {
+                var name = p.FileName ?? p.ContentType.Name;
+                // eingebettete Bilder (cid) ohne Dateiname gehören zur Darstellung, nicht zu den Anhängen
+                if (string.IsNullOrEmpty(name) && !p.IsAttachment) continue;
+                using var ms = new MemoryStream();
+                p.Content?.DecodeTo(ms);
+                anhaenge.Add((name ?? $"anhang{anhaenge.Count + 1}", ms.ToArray()));
+            }
+        }
+        return new MailInhalt(m.From.ToString(), m.To.ToString(), m.Subject ?? "", m.Date, text, m.HtmlBody is { } html ? EingebetteteBilder(m, html) : null)
+            { Absender = absender, Roh = roh.ToArray(), Anhaenge = anhaenge };
     }
 
     /// <summary>Ersetzt cid:-Verweise auf eingebettete Bilder durch data:-URIs (bis 5 MB je Bild), damit die Ansicht nichts nachladen muss.</summary>
@@ -126,6 +154,27 @@ public static class ImapDienst
             html = System.Text.RegularExpressions.Regex.Replace(html, "cid:" + System.Text.RegularExpressions.Regex.Escape(teil.ContentId!.Trim('<', '>')) + "(?=[\"'\\s)>]|$)", _ => daten, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
         return html;
+    }
+
+    /// <summary>Dateiname aus einem Betreff: „/“ und „\“ sind dort Text (z. B. „Rechnung 10/2026“), kein Pfad.</summary>
+    public static string DateinameAusText(string text, string ersatz) => Dateiname(text.Replace('/', '-').Replace('\\', '-'), ersatz);
+
+    /// <summary>Macht aus einem Betreff oder Anhangnamen einen sicheren Dateinamen (keine Pfade, keine verbotenen Zeichen, nicht zu lang).</summary>
+    public static string Dateiname(string name, string ersatz)
+    {
+        var n = Path.GetFileName(name.Replace('\\', '/').Split('/').Last());
+        foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
+        n = n.Trim().TrimEnd('.');
+        if (n.Length == 0) n = ersatz;
+        var stamm = Path.GetFileNameWithoutExtension(n).ToUpperInvariant();
+        if (stamm is "CON" or "PRN" or "AUX" or "NUL" || (stamm.Length == 4 && (stamm.StartsWith("COM") || stamm.StartsWith("LPT")) && char.IsDigit(stamm[3]))) n = "_" + n;
+        if (n.Length > 120)
+        {
+            var endung = Path.GetExtension(n);
+            if (endung.Length > 12) endung = "";   // „Rechnung Nr. 4711. Ihre Bestellung …“: kein echter Dateityp
+            n = n[..(120 - endung.Length)].TrimEnd('.', ' ') + endung;
+        }
+        return n;
     }
 
     /// <summary>Sehr einfache HTML-zu-Text-Wandlung für die Textansicht (keine Skripte, keine Bilder, keine Nachladungen).</summary>

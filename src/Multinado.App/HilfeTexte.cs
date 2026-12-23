@@ -25,6 +25,7 @@ Die Kacheln oben zeigen, wie viele Mails jede Einordnung hat. Ein Klick filtert 
 ## Mail ansehen und Einordnung korrigieren
 - **Doppelklick** auf eine Zeile zeigt die ganze Mail als reinen Text, ohne Bilder und ohne Links, die etwas nachladen. Mit **Bilder anzeigen …** kannst du Bilder einblenden, nur für diese Mail, immer für diesen Absender oder immer für seine Domain. Vorher erklärt ein Hinweis, warum Bilder ein Risiko sind: Der Absender erfährt beim Laden meist, dass und wann du die Mail geöffnet hast.
 - **Rechtsklick** auf eine Zeile öffnet ein Menü. Dort legst du mit einem Klick fest, wie Mails dieses Absenders oder dieser Absender-Domain künftig eingeordnet werden. Multinado legt dafür eine Regel oben in der Liste an, direkt hinter den Schutzregeln. Sie gilt damit vor allen übrigen Regeln. So lernt Multinado aus deinen Korrekturen. Mit **Eigene Regel aus dieser Mail anlegen …** öffnest du den Regel-Dialog, vorausgefüllt mit dem Absender.
+- In der Mail-Ansicht speichert **Mail speichern (.eml) …** die ganze Mail mit Anhängen als Datei, die jedes Mailprogramm öffnet, z. B. für deine Ablage. **Anhänge speichern …** legt die Anhänge in einem Ordner deiner Wahl ab; vorhandene Dateien werden nie überschrieben. Öffne Anhänge nur, wenn du dem Absender vertraust.
 - Vorgelegte Mails markierst du per Rechtsklick **als erledigt**. Dann verschwinden sie aus **Wichtig offen**.
 - Manche Fälle sind mit Regeln schwer zu trennen, z. B. ein Rundschreiben einer Kanzlei gegenüber einer persönlichen Nachricht derselben Kanzlei. Hier kann eine **KI** als Entscheidungshilfe den Inhalt beurteilen (Einstellungen, Bereich KI).
 
@@ -88,6 +89,9 @@ Eine Regel kann mehrere Bedingungen haben. Dann müssen **alle** passen, z. B. �
 ## Die Einordnungen
 Jede Regel ordnet passende Mails einer **Einordnung** zu, z. B. Wichtig, Newsletter oder Unerwünscht. Was mit diesen Mails geschieht (vorlegen, schützen, nach einer Frist oder sofort in den Papierkorb, nur markieren, nichts tun), legst du auf der Seite **Einordnungen** fest. Dort kannst du auch eigene Einordnungen anlegen.
 
+## Listen importieren und Regeln exportieren
+**Liste importieren …** übernimmt Absender und Domains aus einer Tabelle (CSV, TXT oder Excel XLSX), z. B. eine Liste aller Mandanten oder aller Werbeabsender. Je Zelle oder Zeile ein Eintrag wie „info@shop.de“ oder „shop.de“; Überschriften und sonstiger Text werden übersprungen. Du wählst die Einordnung, und Multinado legt eine Regel für die Adressen und eine für die Domains an, direkt hinter den Schutzregeln. **Regeln exportieren …** speichert alle Regeln als Excel-Tabelle, etwa zur Durchsicht oder als Sicherung zum Nachschlagen.
+
 ## Ein- und ausschalten
 Der Haken in der Spalte **Aktiv** schaltet eine Regel direkt in der Liste ein oder aus. Der Button rechts schaltet alle Regeln auf einmal ein oder aus; seine Beschriftung zeigt, was er gerade tun würde.
 
@@ -116,7 +120,7 @@ Eine Einordnung ist ein Fach, in das Regeln Mails sortieren. Zu jedem Fach gehö
 - **schützen (nie anfassen)**: Die Mail wird nie verschoben oder gelöscht, egal was spätere Regeln sagen.
 - **nach Frist in den Papierkorb**: Die Mail bleibt so viele Tage nach dem Eingang sichtbar, dann kommt sie in den Multinado-Papierkorb.
 - **sofort in den Papierkorb**: Die Mail kommt beim nächsten Durchgang in den Multinado-Papierkorb.
-- **nur markieren**: Die Mail wird nur gekennzeichnet, z. B. als Spam-Verdacht, und nie gelöscht.
+- **nur markieren**: Die Mail wird nur gekennzeichnet und nie verschoben oder gelöscht. Bei Postfächern, die aufräumen, bekommt sie auf dem Server das Kennzeichen „SpamVerdacht“ (bei Gmail ein Label, sonst ein Schlagwort; erlaubt der Server keine Schlagwörter, ein Fähnchen). So findest du sie in jedem Mailprogramm.
 - **nichts tun**: Die Mail bleibt einfach liegen. Nützlich für Ausnahmen.
 
 ## Eigene Einordnungen
@@ -166,6 +170,9 @@ Stößt Multinado auf einen Programmfehler, fängt es ihn ab, läuft möglichst 
 
 ## Was steht im Bericht?
 Programmversion, Windows-Version, Zeitpunkt und die technische Fehlerbeschreibung. E-Mail-Adressen und Dateipfade werden vorher entfernt. Inhalte deiner Mails, Passwörter und Zugangsdaten sind nie enthalten. Du kannst den Bericht im Fenster vorher ansehen.
+
+## Fehler im Hintergrund
+Fehler, die beim Abruf im Hintergrund oder im Hilfefenster auftreten, legt Multinado nur ab. Beim nächsten Programmstart fragt es einmal, ob diese Berichte gesendet werden dürfen.
 
 ## Entscheidung merken
 Setzt du den Haken **Entscheidung merken**, fragt Multinado nicht mehr und handelt künftig so wie gewählt. Ändern kannst du das jederzeit in den Einstellungen unter **Absturzberichte**.

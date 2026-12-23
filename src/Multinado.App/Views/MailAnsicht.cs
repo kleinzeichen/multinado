@@ -35,6 +35,47 @@ internal static class MailAnsicht
         Lade Bilder deshalb nur bei Absendern, denen du vertraust. Skripte bleiben auch dann ausgeschaltet, und Links werden nicht geöffnet.
         """;
 
+    static string Groesse(long b) => b < 1024 ? $"{b} B" : b < 1024 * 1024 ? $"{b / 1024.0:0} KB" : $"{b / 1024.0 / 1024:0.0} MB";
+
+    static bool Zeigen(Microsoft.Win32.CommonDialog d) => (UiHelfer.Besitzer() is { } b ? d.ShowDialog(b) : d.ShowDialog()) == true;
+
+    /// <summary>Herkunftsmarke „aus dem Internet“ (wie beim Browser-Download): Windows und Office öffnen solche Dateien mit Schutzansicht bzw. SmartScreen.</summary>
+    static void AusDemInternet(string datei)
+    {
+        try { File.WriteAllText(datei + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); } catch { }   // z. B. auf FAT32-Sticks nicht möglich
+    }
+
+    static void EmlSpeichern(MailInhalt m)
+    {
+        var name = ImapDienst.DateinameAusText($"{m.Datum.LocalDateTime:yyyy-MM-dd} {m.Betreff}", "Mail");
+        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = name + ".eml", Filter = "E-Mail (*.eml)|*.eml", AddExtension = true, DefaultExt = ".eml", Title = "Mail speichern" };
+        if (!Zeigen(dlg)) return;
+        try { File.WriteAllBytes(dlg.FileName, m.Roh); AusDemInternet(dlg.FileName); UiHelfer.Info($"Gespeichert: {dlg.FileName}"); }
+        catch (Exception ex) { UiHelfer.Fehler("Die Mail konnte nicht gespeichert werden: " + ex.Message); }
+    }
+
+    static void AnhaengeSpeichern(MailInhalt m)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Ordner für die Anhänge wählen" };
+        if (!Zeigen(dlg)) return;
+        var gespeichert = new List<string>();
+        try
+        {
+            foreach (var (n, inhalt) in m.Anhaenge)
+            {
+                var datei = ImapDienst.Dateiname(n, "Anhang");
+                var ziel = Path.Combine(dlg.FolderName, datei);
+                for (var i = 2; File.Exists(ziel); i++)   // nie eine vorhandene Datei überschreiben
+                    ziel = Path.Combine(dlg.FolderName, $"{Path.GetFileNameWithoutExtension(datei)} ({i}){Path.GetExtension(datei)}");
+                File.WriteAllBytes(ziel, inhalt);
+                AusDemInternet(ziel);
+                gespeichert.Add(Path.GetFileName(ziel));
+            }
+            UiHelfer.Info($"{gespeichert.Count} Anhang/Anhänge gespeichert in {dlg.FolderName}:\n{string.Join("\n", gespeichert)}\n\nÖffne Anhänge nur, wenn du dem Absender vertraust.");
+        }
+        catch (Exception ex) { UiHelfer.Fehler("Nicht alle Anhänge konnten gespeichert werden: " + ex.Message); }
+    }
+
     public static void Zeigen(MailInhalt m, string einordnung, string regel)
     {
         var g = UiHelfer.Formular();
@@ -44,6 +85,7 @@ internal static class MailAnsicht
         W("Datum", m.Datum.LocalDateTime.ToString("dd.MM.yyyy HH:mm"));
         W("Betreff", m.Betreff);
         W("Einordnung", einordnung + (regel.Length > 0 ? $" (Regel „{regel}“)" : " (keine Regel passt)"));
+        if (m.Anhaenge.Count > 0) W("Anhänge", string.Join(", ", m.Anhaenge.Select(a => $"{a.Name} ({Groesse(a.Inhalt.Length)})")));
 
         var hinweis = UiHelfer.Hinweis("");
         var text = new TextBox
@@ -139,7 +181,11 @@ internal static class MailAnsicht
             UiHelfer.Info("Erledigt. Die Freigaben für diesen Absender und seine Domain sind entfernt. Bilder werden wieder nur nach Rückfrage gezeigt.");
         };
 
-        var unten = UiHelfer.Leiste(UiHelfer.Knopf("Schließen", (_, _) => fenster!.Close()), bilder, entziehen);
+        var speichern = UiHelfer.Knopf("Mail speichern (.eml) …", (_, _) => EmlSpeichern(m), true);
+        speichern.ToolTip = "Speichert die ganze Mail mit allen Anhängen als Datei, die jedes Mailprogramm öffnen kann (z. B. für Ablage oder Steuerberater).";
+        var anhang = UiHelfer.Knopf("Anhänge speichern …", (_, _) => AnhaengeSpeichern(m), true);
+        anhang.Visibility = m.Anhaenge.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var unten = UiHelfer.Leiste(UiHelfer.Knopf("Schließen", (_, _) => fenster!.Close()), speichern, anhang, bilder, entziehen);
         var d = new DockPanel();
         DockPanel.SetDock(g, Dock.Top); DockPanel.SetDock(hinweis, Dock.Top); DockPanel.SetDock(unten, Dock.Bottom);
         d.Children.Add(g); d.Children.Add(hinweis); d.Children.Add(unten); d.Children.Add(flaeche);

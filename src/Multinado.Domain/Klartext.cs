@@ -55,6 +55,7 @@ public static class Klartext
         [Aktion.InPapierkorb] = "in den Papierkorb verschoben",
         [Aktion.Loeschen] = "endgültig gelöscht",
         [Aktion.Zurueckgeholt] = "aus dem Papierkorb zurückgeholt",
+        [Aktion.Markieren] = "als „SpamVerdacht“ gekennzeichnet",
     };
 
     public static T Zurueck<T>(IReadOnlyDictionary<T, string> d, string text) where T : notnull
