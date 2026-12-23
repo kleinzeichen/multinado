@@ -149,6 +149,14 @@ Alle Einstellungen werden in der Datenbank von Multinado gespeichert. Änderunge
 ## Speicherort
 Ganz unten siehst du, in welchem Ordner Multinado seine Daten speichert. Standard ist „Multinado-Daten“ in deinem Windows-Benutzerordner, getrennt vom Programm. So bleiben die Daten bei Updates und auch bei einer Deinstallation erhalten. Mit **Datenordner ändern …** verlegst du sie, z. B. auf ein anderes Laufwerk: Multinado kopiert die Datenbank, prüft die Kopie und startet neu. Der alte Ordner bleibt unverändert, bis du ihn selbst löschst. Liegt im gewählten Ordner schon eine Multinado-Datenbank, kannst du diese stattdessen verwenden. Netzlaufwerke und Cloud-Ordner sind nicht geeignet.
 
+## KI
+Ist ein KI-Anbieter eingestellt, ordnet die KI bei jedem Abruf Mails ein, auf die keine deiner Regeln passt, die neuesten zuerst und höchstens so viele wie eingestellt. Jede Mail wird nur einmal gefragt. Regeln gehen immer vor. In der Übersicht steht hinter solchen Einordnungen „(KI)“. Solange **KI darf aufräumen** auf „Nein“ steht, sind KI-Einordnungen, die in den Papierkorb führen würden, nur Vorschläge („bleibt (KI-Vorschlag: aufräumen)“). Gefällt dir ein Vorschlag, machst du per Rechtsklick eine Regel daraus.
+
+Bei Claude, ChatGPT und Gemini fragt Multinado vor dem ersten Einsatz nach deiner Zustimmung, weil Absender, Betreff und die ersten 300 Zeichen des Textes an den Anbieter gehen. Du brauchst dort ein API-Konto mit Schlüssel (ein Chat-Abo reicht nicht). **KI testen** prüft die Verbindung, ohne Mails zu übermitteln. **KI-Einordnungen zurücksetzen** lässt alle Mails ohne Regel neu einordnen, sinnvoll nach Änderungen an den Einordnungen. Die Beschreibungen der Einordnungen („Wofür“) helfen der KI beim Zuordnen.
+
+## Bilder in Mails
+Hier siehst du, für welche Absender und Domains Bilder ohne Nachfrage geladen werden, und kannst Freigaben entfernen.
+
 ## Sicherungen
 Vor jedem Update, das die Datenbank verändert, legt Multinado im Datenordner unter „daten\sicherung“ eine Kopie an. Die letzten fünf bleiben erhalten.
 """,

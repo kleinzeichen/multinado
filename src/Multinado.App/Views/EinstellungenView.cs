@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Multinado.Data;
+using Multinado.Mail;
 
 namespace Multinado.App.Views;
 
@@ -22,7 +23,7 @@ public sealed class EinstellungenView : UserControl
         p.Children.Add(UiHelfer.Hinweis("Fahre mit der Maus über eine Einstellung, um ihre Erklärung zu sehen. Alle Erklärungen auf einen Blick zeigt die Hilfe (Button „?“ oben rechts oder F1)."));
         Grid.SetIsSharedSizeScope(p, true);
         string[] reihe = ["Abruf", "Fristen", "Start", "KI", "Protokoll", "Absturzberichte"];
-        foreach (var gruppe in App.Einstellungen.Alle().GroupBy(e => e.Gruppe).OrderBy(gr => Array.IndexOf(reihe, gr.Key) is var i && i < 0 ? 99 : i))
+        foreach (var gruppe in App.Einstellungen.Alle().Where(e => e.Gruppe != "Intern").GroupBy(e => e.Gruppe).OrderBy(gr => Array.IndexOf(reihe, gr.Key) is var i && i < 0 ? 99 : i))
         {
             p.Children.Add(UiHelfer.Abschnitt(gruppe.Key));
             var g = UiHelfer.Formular();
@@ -59,11 +60,45 @@ public sealed class EinstellungenView : UserControl
             }
             p.Children.Add(g);
         }
-        p.Children.Add(UiHelfer.Leiste(UiHelfer.Knopf("Speichern", (_, _) => Speichern())));
+        _kiTesten = UiHelfer.Knopf("KI testen", async (s, _) => await KiTestenAsync((Button)s), true);
+        _kiTesten.ToolTip = "Prüft mit den gespeicherten Einstellungen, ob die KI erreichbar ist und antwortet. Dabei werden keine Mails übermittelt.";
+        _kiNeu = UiHelfer.Knopf("KI-Einordnungen zurücksetzen", (_, _) =>
+        {
+            App.Mails.KiZuruecksetzen();
+            _meldung.Text = "Die KI ordnet beim nächsten Abruf alle Mails ohne passende Regel neu ein (im Rahmen der Höchstzahl je Abruf).";
+            _meldung.Foreground = UiHelfer.Pinsel("Akzent");
+        }, true);
+        _kiNeu.ToolTip = "Sinnvoll, nachdem du Einordnungen geändert oder ihre Beschreibungen verbessert hast.";
+        p.Children.Add(UiHelfer.Leiste(UiHelfer.Knopf("Speichern", (_, _) => Speichern()), _kiTesten, _kiNeu));
         p.Children.Add(_meldung);
+        p.Children.Add(BildFreigaben());
         p.Children.Add(Speicherort());
         Content = UiHelfer.Rollbar(p);
         KiFelderZeigen();
+    }
+
+    /// <summary>Freigaben für Bilder in Mails (aus der Mail-Ansicht) ansehen und entfernen.</summary>
+    static UIElement BildFreigaben()
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(UiHelfer.Abschnitt("Bilder in Mails"));
+        sp.Children.Add(UiHelfer.Hinweis("Für diese Absender und Domains zeigt Multinado Bilder in Mails ohne Nachfrage an. Freigaben entstehen in der Mail-Ansicht über „Bilder anzeigen …“."));
+        var liste = new ListBox { MinHeight = 60, MaxHeight = 200, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 360, SelectionMode = SelectionMode.Extended, Margin = new Thickness(0, 4, 0, 6) };
+        void Laden()
+        {
+            var alle = App.BildFreigaben.Alle();
+            liste.ItemsSource = alle.Count == 0 ? ["(keine Freigaben)"] : alle.Select(f => $"{f.Art}: {f.Wert}").ToList();
+            liste.IsEnabled = alle.Count > 0;
+        }
+        Laden();
+        sp.Children.Add(liste);
+        sp.Children.Add(UiHelfer.Leiste(UiHelfer.Knopf("Freigabe entfernen", (_, _) =>
+        {
+            foreach (var eintrag in liste.SelectedItems.OfType<string>().ToList())
+                if (eintrag.Split(": ", 2) is [var art, var wert]) App.BildFreigaben.Loeschen(art, wert);
+            Laden();
+        }, true)));
+        return sp;
     }
 
     /// <summary>Datenordner anzeigen und verlegen (Blaupause Talerwabe).</summary>
@@ -123,6 +158,34 @@ public sealed class EinstellungenView : UserControl
         Sichtbar("ki.api_schluessel", anbieter != "Keine KI" && !lokal);
         Sichtbar("ki.ollama_adresse", lokal);
         Sichtbar("ki.modell", anbieter != "Keine KI");
+        Sichtbar("ki.max_je_abruf", anbieter != "Keine KI");
+        Sichtbar("ki.darf_aufraeumen", anbieter != "Keine KI");
+        if (_kiTesten is not null) _kiTesten.Visibility = _kiNeu!.Visibility = anbieter != "Keine KI" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    Button? _kiTesten, _kiNeu;
+    string _kiHinweis = "";
+
+    async Task KiTestenAsync(Button b)
+    {
+        if (Abrufdienst.KiZugangLesen(einwilligungPruefen: false) is not { } zugang)
+        {
+            _meldung.Text = "Es ist keine KI gespeichert. Wähle einen Anbieter und klicke auf „Speichern“.";
+            _meldung.Foreground = UiHelfer.Pinsel("Fehler");
+            return;
+        }
+        b.IsEnabled = false;
+        _meldung.Text = "Frage die KI …";
+        _meldung.Foreground = UiHelfer.Pinsel("Text");
+        try
+        {
+            var modell = await new KiDienst(zugang).TestenAsync(CancellationToken.None);
+            _meldung.Text = $"Die KI antwortet. Verwendetes Modell: {modell}." +
+                (Abrufdienst.KiZugangLesen() is null ? " Es fehlt noch deine Zustimmung zur Übermittlung: Klicke auf „Speichern“." : "");
+            _meldung.Foreground = UiHelfer.Pinsel("Akzent");
+        }
+        catch (KiFehler ex) { _meldung.Text = ex.Message; _meldung.Foreground = UiHelfer.Pinsel("Fehler"); }
+        finally { b.IsEnabled = true; }
     }
 
     void Sichtbar(string schluessel, bool ja)
@@ -146,7 +209,52 @@ public sealed class EinstellungenView : UserControl
                 neu = [.. neu.Where(x => x.E.Schluessel != "protokoll.aktiv")];
                 if (_zeilen.TryGetValue("protokoll.aktiv", out var z) && z.Feld is ComboBox cb) cb.SelectedItem = "Ja";
             }
+            // KI bei einem Cloud-Anbieter: vorher ausdrücklich zustimmen lassen (DSGVO Art. 6 Abs. 1 lit. a)
+            var kiNeu = neu.FirstOrDefault(x => x.E.Schluessel == "ki.anbieter").Wert;
+            var kiAnbieter = kiNeu is null ? KiAnbieter.Keine : KiZugang.AnbieterAus(kiNeu);
+            var kiAlt = App.Einstellungen.Text("ki.anbieter");
+            var kiWechsel = kiNeu is not null && kiNeu != kiAlt;
+            var ollamaAdresse = neu.FirstOrDefault(x => x.E.Schluessel == "ki.ollama_adresse").Wert ?? App.Einstellungen.Text("ki.ollama_adresse");
+            if (Abrufdienst.ZustimmungNoetig(kiAnbieter, ollamaAdresse) && App.Einstellungen.Text("ki.einwilligung") != Abrufdienst.Einwilligung(kiNeu!, ollamaAdresse))
+            {
+                var ziel = kiAnbieter == KiAnbieter.Ollama ? $"die KI unter {KiDienst.OllamaBasis(ollamaAdresse)} (nicht auf diesem PC, Übertragung über dein Netz)" : kiNeu;
+                if (Meldung.Zeigen("KI-Anbieter einbinden?",
+                        $"Multinado schickt dann für Mails, auf die keine deiner Regeln passt, Absender, Betreff und die ersten {KiDienst.AuszugLaenge} Zeichen des Textes sowie die Namen und Beschreibungen deiner Einordnungen an {ziel}. " +
+                        "Ganze Mails, Anhänge und deine Zugangsdaten werden nie übermittelt. Es gelten zusätzlich die Datenschutzbestimmungen des Anbieters, und er rechnet die Nutzung über dein API-Konto ab.\n\n" +
+                        "Du kannst die Zustimmung jederzeit widerrufen, indem du „Keine KI“ wählst." + (kiAnbieter == KiAnbieter.Ollama ? "" : " Eine lokale KI (Ollama) auf diesem PC bleibt dagegen ganz bei dir."),
+                        Meldung.Art.Frage, null, null, 1, "Zustimmen", "Abbrechen").Button != 0)
+                {
+                    // Abgebrochen: alle KI-Angaben unverändert lassen (ein neuer Schlüssel gehört zum abgelehnten Anbieter)
+                    neu = [.. neu.Where(x => !x.E.Schluessel.StartsWith("ki.", StringComparison.Ordinal))];
+                    if (_kiAnbieter is not null) _kiAnbieter.SelectedItem = App.Einstellungen.Text("ki.anbieter");
+                    kiWechsel = false;
+                    kiNeu = null;
+                }
+                else App.Einstellungen.Schreiben("ki.einwilligung", Abrufdienst.Einwilligung(kiNeu!, ollamaAdresse));
+            }
+            if (kiAnbieter == KiAnbieter.Keine && kiNeu is not null) App.Einstellungen.Schreiben("ki.einwilligung", "");
             foreach (var (e, w) in neu.Where(x => x.Wert != x.E.Wert)) App.Einstellungen.Schreiben(e.Schluessel, w);
+            // Zu welchem Anbieter der gespeicherte Schlüssel gehört: ein Schlüssel geht nie an einen anderen Anbieter
+            var kiAktuell = App.Einstellungen.Text("ki.anbieter");
+            var kiNeuerSchluessel = neu.Any(x => x.E.Schluessel == "ki.api_schluessel");
+            var fuer = App.Einstellungen.Text("ki.schluessel_fuer");
+            // Altbestand ohne Zuordnung: der Schlüssel gehört zum bisherigen Anbieter, nicht zum neu gewählten
+            if (fuer.Length == 0 && !kiNeuerSchluessel && KiZugang.AnbieterAus(kiAlt) != KiAnbieter.Keine && App.Einstellungen.Text("ki.api_schluessel").Length > 0)
+                App.Einstellungen.Schreiben("ki.schluessel_fuer", fuer = kiAlt);
+            if (kiNeuerSchluessel || fuer.Length == 0)
+                App.Einstellungen.Schreiben("ki.schluessel_fuer", KiZugang.AnbieterAus(kiAktuell) == KiAnbieter.Keine ? "" : kiAktuell);
+            else if (kiWechsel && KiZugang.AnbieterAus(kiAktuell) != KiAnbieter.Keine && fuer != kiAktuell && App.Einstellungen.Text("ki.api_schluessel").Length > 0)
+            {
+                App.Einstellungen.Schreiben("ki.api_schluessel", "");
+                App.Einstellungen.Schreiben("ki.schluessel_fuer", "");
+                if (_zeilen.TryGetValue("ki.api_schluessel", out var kz) && kz.Feld is PasswordBox kb) { kb.ToolTip = null; kz.Beschriftung.Text = "API-Schlüssel"; }
+                _kiHinweis = $" Der gespeicherte API-Schlüssel gehörte zu {fuer} und wurde entfernt; bitte den Schlüssel für {kiAktuell} eingeben.";
+            }
+            if (kiWechsel)
+            {
+                // anderer echter Anbieter: alle Mails neu einordnen lassen (nicht beim Aus- und Wiedereinschalten desselben)
+                if (kiAnbieter != KiAnbieter.Keine && KiZugang.AnbieterAus(kiAlt) != KiAnbieter.Keine) App.Mails.KiZuruecksetzen();
+            }
             foreach (var (e, _) in neu.Where(x => x.E.Typ == "geheim"))
                 if (_zeilen.TryGetValue(e.Schluessel, out var gz) && gz.Feld is PasswordBox box)
                 {
@@ -156,8 +264,10 @@ public sealed class EinstellungenView : UserControl
                 }
             _meldung.Text = "Gespeichert.";
             _meldung.Foreground = UiHelfer.Pinsel("Akzent");
-            if (neu.Any(x => x.E.Schluessel == "ki.anbieter" && x.Wert != "Keine KI"))
-                _meldung.Text += " Hinweis: Die KI-Anbindung folgt in einer späteren Version; bis dahin arbeiten nur die Regeln.";
+            if (kiWechsel && kiAnbieter != KiAnbieter.Keine)
+                _meldung.Text += " Die KI ordnet ab dem nächsten Abruf Mails ohne passende Regel ein. Mit „KI testen“ prüfst du vorher die Verbindung.";
+            _meldung.Text += _kiHinweis;
+            _kiHinweis = "";
             if (neu.Any(x => x.E.Schluessel == "start.mit_windows") && Infobereich.AutostartAbgleichen(App.Einstellungen.Wahrheit("start.mit_windows")) is { } fehler)
                 _meldung.Text += " Der Start mit Windows konnte nicht eingetragen werden: " + fehler;
             for (var i = 0; i < _felder.Count; i++)

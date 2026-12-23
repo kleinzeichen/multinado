@@ -146,6 +146,7 @@ internal static class Abrufdienst
                     } while (e.Offen > 0 && e.Neu > 0);
                 }
                 await EinlesenAsync();
+                var ki = await KiAsync(k, ct);
                 if (k.LetzterAbruf is { } letzter) WichtigeMelden(k, vorher, letzter);
                 Protokollieren(k);
                 var aufgeraeumt = await AufraeumenAsync(v, k, ct);
@@ -159,7 +160,7 @@ internal static class Abrufdienst
                 App.Konten.AbrufVermerken(k.Id, DateTimeOffset.Now);
                 var stand = App.Mails.Fortschritt().GetValueOrDefault(k.Id);
                 meldungen.Add($"{k.Name}: {stand.Lokal:N0} Mails im Bestand" + (neu > 0 ? $", {neu:N0} neu eingelesen" : ", nichts Neues") +
-                    (entfernt > 0 ? $", {entfernt:N0} nicht mehr auf dem Server" : "") + aufgeraeumt + ".");
+                    (entfernt > 0 ? $", {entfernt:N0} nicht mehr auf dem Server" : "") + aufgeraeumt + ki + ".");
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { meldungen.Add($"{k.Name}: {ImapDienst.Fehlertext(ex)}"); }
@@ -187,6 +188,79 @@ internal static class Abrufdienst
         s_lauf ??= App.Protokoll.NeuerLauf("Abruf");
         App.Protokoll.SchreibenViele(s_lauf, neu);
         App.Mails.ProtokolliertSetzen(staende);
+    }
+
+    /// <summary>Zugang zur eingestellten KI aus den Einstellungen; null, wenn keine KI eingestellt ist oder die Einwilligung fehlt.</summary>
+    public static KiZugang? KiZugangLesen(bool einwilligungPruefen = true)
+    {
+        var text = App.Einstellungen.Text("ki.anbieter");
+        var anbieter = KiZugang.AnbieterAus(text);
+        if (anbieter == KiAnbieter.Keine) return null;
+        if (einwilligungPruefen && ZustimmungNoetig(anbieter, App.Einstellungen.Text("ki.ollama_adresse")) && App.Einstellungen.Text("ki.einwilligung") != Einwilligung(text, App.Einstellungen.Text("ki.ollama_adresse"))) return null;
+        var geheim = App.Einstellungen.Text("ki.api_schluessel");
+        string schluessel = "";
+        var fuer = App.Einstellungen.Text("ki.schluessel_fuer");
+        if (geheim.Length > 0 && (fuer.Length == 0 || fuer == text)) { try { schluessel = Passwortschutz.Lesen(Convert.FromBase64String(geheim)) ?? ""; } catch (FormatException) { } }
+        return new KiZugang(anbieter, schluessel, App.Einstellungen.Text("ki.modell"), App.Einstellungen.Text("ki.ollama_adresse"));
+    }
+
+    /// <summary>Wofür zugestimmt wurde: der Anbieter, bei Ollama zusätzlich die Adresse (eine andere Adresse braucht eine neue Zustimmung).</summary>
+    public static string Einwilligung(string anbieterText, string ollamaAdresse) =>
+        KiZugang.AnbieterAus(anbieterText) == KiAnbieter.Ollama ? anbieterText + "|" + KiDienst.OllamaBasis(ollamaAdresse) : anbieterText;
+
+    /// <summary>Cloud-Anbieter immer; Ollama nur, wenn es nicht auf diesem PC läuft (dann gehen Daten über das Netz).</summary>
+    public static bool ZustimmungNoetig(KiAnbieter anbieter, string ollamaAdresse) =>
+        anbieter is KiAnbieter.Claude or KiAnbieter.ChatGpt or KiAnbieter.Gemini || (anbieter == KiAnbieter.Ollama && !KiDienst.IstLokal(ollamaAdresse));
+
+    /// <summary>
+    /// Lässt Mails ohne passende Regel von der KI einordnen (neueste zuerst, höchstens ki.max_je_abruf, jede nur einmal).
+    /// Fehler der KI brechen nur diesen Schritt ab und erscheinen in der Statuszeile; der Abruf läuft weiter.
+    /// </summary>
+    static async Task<string> KiAsync(Konto k, CancellationToken ct)
+    {
+        if (KiZugangLesen() is not { } zugang)
+            return KiZugangLesen(einwilligungPruefen: false) is null ? "" : ", KI: Zustimmung fehlt, bitte unter Einstellungen im Bereich KI einmal „Speichern“ klicken";
+        var max = Math.Clamp(App.Einstellungen.Ganzzahl("ki.max_je_abruf"), 0, 5000);
+        if (max == 0) return "";
+        var regeln = App.Regeln.Alle();
+        var kandidaten = App.Mails.Alle(k.Id).Where(m => !m.Papierkorb && !m.KiGefragt && Regelwerk.Einordnen(m.Kopf, regeln).Regel is null)
+            .OrderByDescending(m => m.Kopf.Datum).Take(max).ToList();
+        if (kandidaten.Count == 0) return "";
+        var kategorien = App.Kategorien.Alle();
+        var dienst = new KiDienst(zugang);
+        var fertig = 0;
+        string? letzterFehler = null;
+        var kiGeht = false;   // hat die KI in diesem Lauf schon richtig geantwortet (Stapel oder Test)?
+        foreach (var stapel in kandidaten.Chunk(KiDienst.Stapel))
+        {
+            ct.ThrowIfCancellationRequested();
+            // Vor jedem Stapel erneut: wurde inzwischen „Keine KI“ oder ein anderer Anbieter gewählt, sofort aufhören
+            if (KiZugangLesen() != zugang) return (fertig > 0 ? $", {fertig:N0} von der KI eingeordnet" : "") + ", KI-Einordnung beendet (Einstellungen geändert)";
+            Melden($"{k.Name}: KI ordnet ein … {fertig:N0} von {kandidaten.Count:N0}");
+            try
+            {
+                var erg = await dienst.EinordnenAsync(stapel.Select(m => new KiMail(m.Id, m.Kopf.Absender, m.Kopf.Betreff, m.Kopf.Text)).ToList(), kategorien, ct);
+                if (KiZugangLesen() != zugang) return (fertig > 0 ? $", {fertig:N0} von der KI eingeordnet" : "") + ", KI-Einordnung beendet (Einstellungen geändert)";
+                App.Mails.KiSetzen(erg.Select(x => (x.Key, x.Value)));
+                fertig += stapel.Length;
+                s_geaendert = true;
+                kiGeht = true;
+            }
+            catch (KiFehler ex) when (ex.NurDieseAnfrage)
+            {
+                // Liegt es an diesem Stapel oder an der KI? Ohne bisherigen Erfolg einmal kurz testen (ohne Mails). Antwortet die KI dort,
+                // lag es am Stapel: Fehlversuch zählen (ab dem dritten gilt er als gefragt) und weiter. Sonst grundsätzlich: abbrechen, nichts zählen.
+                letzterFehler = ex.Message;
+                if (!kiGeht)
+                {
+                    try { await dienst.TestenAsync(ct); kiGeht = true; }
+                    catch (KiFehler) { return (fertig > 0 ? $", {fertig:N0} von der KI eingeordnet" : "") + $", KI: {ex.Message}"; }
+                }
+                App.Mails.KiFehlversuch(stapel.Select(m => m.Id));
+            }
+            catch (KiFehler ex) { return (fertig > 0 ? $", {fertig:N0} von der KI eingeordnet" : "") + $", KI: {ex.Message}"; }
+        }
+        return (fertig > 0 ? $", {fertig:N0} von der KI eingeordnet ({dienst.Modell})" : "") + (letzterFehler is null ? "" : $", KI teilweise fehlgeschlagen: {letzterFehler}");
     }
 
     /// <summary>Hinweis auf neu eingetroffene Mails, die vorgelegt werden (nicht beim ersten Einlesen und nicht für alte Mails aus dem Bestand).</summary>

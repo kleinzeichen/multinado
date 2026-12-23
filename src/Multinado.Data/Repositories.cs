@@ -441,6 +441,23 @@ public sealed class BildFreigabeRepository(Datenbank db)
         cmd.ExecuteNonQuery();
     }
 
+    public List<(string Art, string Wert)> Alle()
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("SELECT art, wert FROM bild_freigabe ORDER BY art, wert");
+        using var r = cmd.ExecuteReader();
+        var l = new List<(string, string)>();
+        while (r.Read()) l.Add((r.GetString(0), r.GetString(1)));
+        return l;
+    }
+
+    public void Loeschen(string art, string wert)
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("DELETE FROM bild_freigabe WHERE art = $a AND wert = $w", ("$a", art), ("$w", wert));
+        cmd.ExecuteNonQuery();
+    }
+
     /// <summary>Entfernt alle Freigaben, die diesen Absender betreffen (Adresse und Domain).</summary>
     public void Entziehen(string absender)
     {

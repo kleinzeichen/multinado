@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.13.0
+- **KI-Anbindung**: Mit eigenem Konto bei Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google) oder einer lokalen KI (Ollama) ordnet Multinado Mails ein, auf die keine Regel passt. Regeln gehen immer vor; KI-Einordnungen sind in der Übersicht mit „(KI)“ gekennzeichnet. Ohne „KI darf aufräumen“ bleiben KI-Vorschläge zum Aufräumen nur Vorschläge.
+- Vor dem ersten Einsatz eines Cloud-Anbieters fragt Multinado nach deiner Zustimmung. Übermittelt werden nur Absender, Betreff und die ersten 300 Zeichen.
+- Das Modell wählt Multinado selbst, wenn das Feld leer bleibt (bei ChatGPT und Gemini das neueste günstige Modell aus deinem Konto). Neue Buttons „KI testen“ und „KI-Einordnungen zurücksetzen“, neue Einstellung „Höchstens so viele Mails je Abruf an die KI“ (Standard 200).
+- Einstellungen: neuer Abschnitt „Bilder in Mails“ zum Ansehen und Entfernen der Bild-Freigaben.
+
 ## 0.12.0
 - **Aufräumen**: Unter „Postfächer“ lässt sich „Nur Vorschau“ jetzt je Postfach ausschalten. Dann verschiebt Multinado bei jedem Abruf, was nach deinen Regeln aufgeräumt wird, in den Ordner „Multinado-Papierkorb“ auf dem Mailserver und löscht es dort nach der eingestellten Frist (Standard 30 Tage) endgültig. Vor dem Einschalten zeigt Multinado, wie viele Mails das sofort beträfe. Geschützte und wichtige Mails werden nie verschoben.
 - Übersicht, Rechtsklick bei Postfächern, die aufräumen: „Jetzt in den Papierkorb“ und „Aus dem Papierkorb zurückholen …“, auch für mehrere markierte Mails. Beim Zurückholen legt Multinado auf Wunsch eine Regel an, die den Absender künftig behält. Neuer Button „Papierkorb leeren …“ mit Rückfrage.

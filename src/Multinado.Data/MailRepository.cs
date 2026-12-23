@@ -161,6 +161,16 @@ public sealed class MailRepository(Datenbank db)
         t.Commit();
     }
 
+    /// <summary>Fehlversuch der KI für diese Mails zählen (ki_gefragt -1, -2 …); ab dem dritten gilt die Mail als gefragt, damit ein kaputter Stapel nicht ewig Kosten verursacht.</summary>
+    public void KiFehlversuch(IEnumerable<long> ids)
+    {
+        using var c = db.Oeffnen();
+        using var t = c.BeginTransaction();
+        using var cmd = c.Befehl("UPDATE mail SET ki_gefragt = CASE WHEN ki_gefragt <= -2 THEN 1 ELSE ki_gefragt - 1 END WHERE id = $id AND ki_gefragt <> 1", ("$id", 0L));
+        foreach (var id in ids) { cmd.Parameters["$id"].Value = id; cmd.ExecuteNonQuery(); }
+        t.Commit();
+    }
+
     /// <summary>Alle KI-Ergebnisse vergessen (z. B. nach Wechsel des Anbieters oder Änderung der Einordnungen).</summary>
     public void KiZuruecksetzen()
     {
