@@ -58,6 +58,9 @@ public static class Regelwerk
     public static Entscheidung Entscheiden(MailKopf m, IEnumerable<Regel> regeln, DateTimeOffset jetzt, int standardFrist = 0)
         => Entscheiden(m, Einordnen(m, regeln), jetzt, standardFrist);
 
+    /// <summary>Längste wirksame Frist in Tagen (10 Jahre).</summary>
+    public const int MaxFrist = 3650;
+
     /// <summary>Entscheidet die Aktion für eine bereits feststehende Einordnung (z. B. von der KI).</summary>
     public static Entscheidung Entscheiden(MailKopf m, Einordnung e, DateTimeOffset jetzt, int standardFrist = 0)
     {
@@ -67,8 +70,9 @@ public static class Regelwerk
             case Behandlung.Sofort: return new(Aktion.InPapierkorb, e, jetzt);
             case Behandlung.Markieren: return new(Aktion.Markieren, e, null);
             case Behandlung.NachFrist:
-                var frist = Math.Max(0, e.FristTage ?? e.Kategorie.FristTage ?? standardFrist);
-                var faellig = m.Datum.AddDays(frist);
+                var frist = Math.Clamp(e.FristTage ?? e.Kategorie.FristTage ?? standardFrist, 0, MaxFrist);
+                // unsinnige Datumsangaben (z. B. Jahr 9999) dürfen die Berechnung nicht sprengen
+                var faellig = m.Datum > DateTimeOffset.MaxValue.AddDays(-MaxFrist - 1) ? DateTimeOffset.MaxValue : m.Datum.AddDays(frist);
                 return new(faellig <= jetzt ? Aktion.InPapierkorb : Aktion.Abwarten, e, faellig);
             default: return new(Aktion.Behalten, e, null);
         }

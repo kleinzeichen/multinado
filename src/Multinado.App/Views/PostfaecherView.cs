@@ -26,6 +26,7 @@ public sealed class PostfaecherView : UserControl
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
         _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Aktiv", Binding = new Binding("K.Aktiv") { Mode = BindingMode.OneWay }, Width = new DataGridLength(70) });
         _tabelle.Columns.Add(new DataGridTextColumn { Header = "Modus", Binding = new Binding("Modus"), Width = new DataGridLength(110) });
+        _tabelle.Columns.Add(new DataGridTextColumn { Header = "Zustand", Binding = new Binding("Zustand"), Width = new DataGridLength(160, DataGridLengthUnitType.Star), MinWidth = 60 });
         _tabelle.MouseDoubleClick += async (_, e) => { if (e.OriginalSource is FrameworkElement { DataContext: KontoZeile { K: var k } }) await AbrufenAsync(k); };
         _tabelle.ContextMenu = new ContextMenu();   // ohne vorhandenes Menü löst WPF das Öffnen-Ereignis nicht aus
         _tabelle.ContextMenuOpening += (_, e) =>
@@ -186,6 +187,7 @@ public sealed record KontoZeile(Konto K, (int Lokal, int Server) Stand)
     public string Eingelesen => Stand.Server == 0 ? "" : $"{Stand.Lokal:N0} von {Stand.Server:N0}";
     public string LetzterAbruf => K.LetzterAbruf?.LocalDateTime.ToString("dd.MM.yyyy HH:mm") ?? "";
     public string Modus => !K.Aktiv ? "ausgeschaltet" : K.Vorschau ? "nur Vorschau" : "räumt auf";
+    public string Zustand => Abrufdienst.LetzteFehler.TryGetValue(K.Id, out var f) ? "Fehler: " + f : K.LetzterAbruf is null ? "" : "ok";
 }
 
 /// <summary>Bekannte Anbieter: IMAP-Server aus der Domain der Adresse ableiten.</summary>

@@ -52,6 +52,12 @@ internal static class Infobereich
             s_icon.ShowBalloonTip(8000, wichtig.Count == 1 ? "Neue wichtige Mail" : $"{wichtig.Count} neue wichtige Mails", Kurz(text, 250), Forms.ToolTipIcon.Info);
         };
 
+        Abrufdienst.AbrufFehler += (name, text) =>
+        {
+            if (s_icon is null || fenster.IsVisible) return;   // bei offenem Fenster steht es in der Statuszeile und in „Postfächer“
+            s_icon.ShowBalloonTip(10000, $"Postfach {Kurz(name, 40)} nicht abrufbar", Kurz(text, 250), Forms.ToolTipIcon.Warning);
+        };
+
         fenster.Closing += (_, e) =>
         {
             if (s_beenden || !App.Einstellungen.Wahrheit("start.in_infobereich")) { s_beenden = true; return; }

@@ -46,9 +46,11 @@ Neue Postfächer stehen auf **Nur Vorschau**: Multinado zeigt dann nur, was es t
 ## Papierkorb, zurückholen und leeren
 Bei Postfächern, die aufräumen, hat der Rechtsklick zusätzlich:
 - **Jetzt in den Papierkorb**: verschiebt die gewählten Mails sofort, auch wenn keine Regel das verlangt.
-- **Aus dem Papierkorb zurückholen …**: legt die gewählten Mails zurück in den Posteingang. Auf Wunsch legt Multinado zugleich eine Regel an, die Mails dieses Absenders künftig behält; sonst landeten sie beim nächsten Abruf wieder im Papierkorb.
+- **Aus dem Papierkorb zurückholen …**: legt die gewählten Mails zurück in den Posteingang. Die Mail selbst bleibt danach im Posteingang („bleibt (von dir zurückgeholt)“). Auf Wunsch legt Multinado zugleich eine Regel an, die auch künftige Mails dieses Absenders behält.
 
-Mit mehreren markierten Zeilen (Strg- oder Umschalttaste) wirkt der Rechtsklick auf alle. Der Button **Papierkorb leeren …** löscht alles im Multinado-Papierkorb sofort endgültig, nach einer Rückfrage. Das lässt sich nicht rückgängig machen.
+Holst du eine Mail in einem anderen Mailprogramm (z. B. am Handy) aus dem Ordner „Multinado-Papierkorb“ zurück, erkennt Multinado das ebenfalls und räumt sie nicht erneut auf. Ein Kennzeichen **behalten**, das du nachträglich in einem anderen Mailprogramm vergibst, wirkt beim nächsten Abruf, auch für Mails, die schon im Papierkorb liegen: Sie werden dann nie endgültig gelöscht, auch nicht mit **Papierkorb leeren …**.
+
+Mit mehreren markierten Zeilen (Strg- oder Umschalttaste) wirkt der Rechtsklick auf alle. Der Button **Papierkorb leeren …** löscht alles im Multinado-Papierkorb außer geschützten Mails sofort endgültig, nach einer Rückfrage. Das lässt sich nicht rückgängig machen.
 
 **Gmail** kennt statt Ordnern Labels: Eine Mail kann zugleich im Posteingang und im Multinado-Papierkorb liegen. Solche Mails löscht Multinado nicht. Endgültig gelöschte Gmail-Mails landen im Gmail-Papierkorb, den Gmail nach 30 Tagen selbst leert.
 
@@ -65,6 +67,7 @@ Hier trägst du die E-Mail-Konten ein, die Multinado sichten soll. Multinado ver
 - Klicke auf **Neues Postfach …** und gib deine E-Mail-Adresse ein. Bei bekannten Anbietern (Gmail, GMX, Web.de, T-Online und weitere) trägt Multinado den Server selbst ein.
 - Gib das Passwort ein. Viele Anbieter verlangen dafür ein eigenes **App-Passwort**, das du in den Sicherheitseinstellungen deines Mail-Kontos erzeugst. Bei GMX und Web.de musst du IMAP außerdem in den Einstellungen des Postfachs erlauben.
 - Mit **Verbindung testen** prüfst du, ob alles stimmt. Danach **Speichern**.
+- Die Spalte **Zustand** zeigt, ob der letzte Abruf geklappt hat. Schlägt er fehl (z. B. weil das Passwort geändert wurde), steht hier der Grund; läuft Multinado nur im Infobereich, erscheint einmal ein Hinweis.
 
 ## Sicherheit
 Das Passwort wird mit der Verschlüsselung von Windows gespeichert. Nur du kannst es auf diesem PC mit deinem Windows-Konto wieder lesen. Es wird nur an den Server deines Mail-Anbieters geschickt, und zwar immer über eine verschlüsselte Verbindung.

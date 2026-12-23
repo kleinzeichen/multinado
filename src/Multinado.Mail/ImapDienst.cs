@@ -99,7 +99,7 @@ public static class ImapDienst
             var kopf = new MailKopf(
                 absender, env?.Subject ?? "", env?.Date ?? s.InternalDate ?? DateTimeOffset.Now, text,
                 HatAbmeldeLink: s.Headers?.Contains(HeaderId.ListUnsubscribe) == true,
-                ImSpamOrdner: istSpam, Kennzeichen: kennzeichen);
+                ImSpamOrdner: istSpam, Kennzeichen: kennzeichen, MessageId: (env?.MessageId ?? "").Trim().Trim('<', '>'));
             liste.Add(new PostfachMail(ordner.FullName, s.UniqueId.Id, kopf));
         }
     }

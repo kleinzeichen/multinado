@@ -1,6 +1,6 @@
 # Fachspezifikation Multinado
 
-Stand 2026-12-21 · Version 0.10.2 · Herausgeber kleinzeichen
+Stand 2026-12-23 · Version 0.15.0 · Herausgeber kleinzeichen
 Status: **Entwurf zur Freigabe.** Mit „Annahme“ markierte Punkte stammen aus den Klärfragen vom 2026-12-17 und sind von Olli noch nicht bestätigt. Fachliche Entscheidungen werden unten mit Datum festgehalten; bei Widerspruch gilt die jüngere.
 
 ## 1. Zweck
@@ -20,7 +20,7 @@ Selbstständige, kleine Büros und Vereine, Privatpersonen mit vollen Postfäche
 |---|---|
 | Postfach | Ein E-Mail-Konto mit IMAP-Zugang |
 | Regel | Wenn ein Teil der Mail zu Suchbegriffen passt, dann Einordnung |
-| Einordnung | Wichtig, Geschützt, Newsletter, Unerwünscht, Spam-Verdacht, Normal |
+| Einordnung | Fach mit Behandlung und Frist; eigene, bearbeitbare Liste (ab 0.11.0), Vorlagen: Geschützt, Wichtig, Spam-Verdacht, Unerwünscht, Newsletter, Behalten |
 | Multinado-Papierkorb | IMAP-Ordner „Multinado-Papierkorb“ im jeweiligen Postfach (umkehrbar, der Nutzer sieht ihn in jedem Mailprogramm) |
 | Vorschau | Modus, in dem nur angezeigt und protokolliert, aber auf dem Server nichts verändert wird |
 | Probelauf | Einmaliges Ansehen der neuesten Mails im Vorschau-Modus |
@@ -70,22 +70,25 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 | Regeln mit mehreren UND-Bedingungen (Tabs), Spalten Reihenfolge und Frist, erste passende Regel gewinnt | 0.10.2 |
 | Updates: automatische Prüfung (Start, alle 4 h), Hinweis und Fortschritt in der Fußleiste, Button „Nach Updates suchen“ | 0.10.2 |
 | Absturzberichte: Abfrage nach Fehler, Modus Fragen/Immer/Nie, Postausgang lokal | 0.10.1 (Server-Skript offen) |
-| KI-Zugangsdaten (API-Schlüssel DPAPI, Modell, Ollama-Adresse) | 0.10.1 (Anbindung geplant) |
+| KI-Zugangsdaten (API-Schlüssel DPAPI, Modell, Ollama-Adresse) | 0.10.1 |
+| Einordnungen als eigene Liste; lokaler Mailbestand, ganzer Bestand schrittweise (2000 je Schritt); Übersicht mit Kacheln, Suche, Postfachfilter; Speicherort wählbar, Sicherung vor Updates | 0.11.0 |
 | Einstellungen in der DB (Fristen, Abruf, Start, KI, Fehlerberichte) | 0.10.0 |
-| Ausführen: Verschieben in Multinado-Papierkorb, Markieren, endgültiges Löschen nach Frist je Mail, Button „Papierkorb leeren“, je Postfach scharf schaltbar | geplant, gründliche Prüfung Pflicht (Opus erst nach Freigabe durch Olli) |
-| Hintergrundbetrieb im Infobereich, Abruf alle n Minuten, Start mit Windows (Annahme 7) | geplant |
-| Liste „Wichtig“ mit Vorlage-Benachrichtigung | geplant |
-| KI-Anbindung (Claude, ChatGPT, Gemini, lokale KI über Ollama) für unklare Mails (Annahme 4) | geplant |
+| Ausführen: Verschieben in Multinado-Papierkorb, endgültiges Löschen nach Frist je Mail, Zurückholen, Button „Papierkorb leeren“, je Postfach scharf schaltbar (Gmail: nur Mails ohne weitere Labels) | 0.12.0 (nur mit Testpostfach geprüft) |
+| Spam-Verdacht auf dem Server kennzeichnen (Keyword/Gmail-Label „SpamVerdacht“, sonst Fähnchen) | 0.14.0 |
+| Nachträglich gesetzte Kennzeichen wirken (auch im Papierkorb); im anderen Mailprogramm zurückgeholte Mails bleiben | 0.15.0 |
+| Hintergrundbetrieb im Infobereich, Abruf alle n Minuten, Start mit Windows, nur ein Programmfenster (Annahme 7) | 0.12.0 |
+| Liste „Wichtig offen“, Hinweis im Infobereich bei neuen wichtigen Mails | 0.11.0/0.12.0 |
+| KI-Anbindung (Claude, ChatGPT, Gemini, lokale KI über Ollama) für Mails ohne passende Regel, mit Zustimmung (Annahme 4) | 0.13.0 |
 | OAuth für Gmail und Microsoft 365/Outlook.com (Annahme 3) | geplant |
-| Import Absender-/Domainlisten CSV/XLSX, Export Regeln XLSX, wichtige Mails als EML speichern (Annahme 8) | geplant |
+| Import Absender-/Domainlisten CSV/TXT/XLSX, Export Regeln XLSX, Mail als EML und Anhänge speichern (Annahme 8) | 0.14.0 |
 | Testzeitraum, Fehlerberichte (Opt-in), Kauf per Token-Datei | geplant (Regelwerk) |
 
 ## 7. Sicherheit und Datenschutz (Risikoprofil hoch, Annahme 5)
-- Alle Daten nur lokal (SQLite unter %LOCALAPPDATA%\Multinado\daten). Keine Cloud, kein Server des Herstellers für Mailinhalte.
+- Alle Daten nur lokal (SQLite unter %LOCALAPPDATA%\Multinado-Daten\daten, Ort wählbar; bootstrap.json unter %APPDATA%\Multinado). Keine Cloud, kein Server des Herstellers für Mailinhalte.
 - Passwörter per Windows-DPAPI (aktueller Windows-Benutzer, mit Zusatzentropie) verschlüsselt; nur an den IMAP-Server des Anbieters gesendet; Verbindung immer verschlüsselt (SSL/TLS bzw. STARTTLS).
-- Version 0.10.0 öffnet Postfächer nur lesend (`FolderAccess.ReadOnly`, kein Setzen von „gelesen“).
+- Lesen immer nur lesend (`FolderAccess.ReadOnly`, kein Setzen von „gelesen“); schreibend nur für Verschieben, Kennzeichnen und Löschen bei Postfächern, die aufräumen.
 - Löschsicherheit (Annahme 6): zuerst nur Verschieben in den Multinado-Papierkorb (umkehrbar); endgültiges Löschen erst nach Frist. Neue Postfächer starten im Vorschau-Modus und müssen bewusst scharf geschaltet werden.
-- KI nur nach ausdrücklicher Zustimmung je Anbieter; übertragen werden höchstens Absender, Betreff und ein auf 500 Zeichen gekürzter Textauszug.
+- KI nur nach ausdrücklicher Zustimmung je Anbieter (auch für Ollama außerhalb dieses PCs); übertragen werden höchstens Absender, Betreff, ein auf 300 Zeichen gekürzter Textauszug sowie Namen und Beschreibungen der Einordnungen.
 - Absturzberichte (Programmfehler, keine Mails): Standard „Jedes Mal fragen“; Bericht wird vor dem Senden gezeigt, E-Mail-Adressen und Dateipfade werden entfernt; Ablage %LOCALAPPDATA%\Multinado\logs\absturz, Versand nur per POST an {basisUrl}/api/fehler.php; bis das Server-Skript antwortet, bleibt er im Postausgang.
 - KI-API-Schlüssel per DPAPI verschlüsselt in der DB (Typ „geheim“).
 - Papierkorb: automatisch gelöscht werden nur Mails, die die Frist erreicht haben; den ganzen Papierkorb leert nur der Nutzer per Button.
@@ -93,7 +96,7 @@ Nicht übernommen, weil persönlich: Schutz für „ranger/royal rangers/rrcente
 - CSV-Export schützt vor Formel-Injektion.
 
 ## 8. Technik
-C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–006), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF; Mail-Ansicht mit Bildern über Microsoft Edge WebView2, Skripte aus, nur Bilder werden nachgeladen), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung gegen https://multinado.email/releases/.
+C#/.NET 10/WPF, x64, self-contained, Windows 10+. Projekte: Multinado.Domain (Regelwerk, rein, getestet), .Data (SQLite, Migrationen 001–011), .Mail (IMAP über MailKit), .Import, .Export, .App (WPF; Mail-Ansicht mit Bildern über Microsoft Edge WebView2, Skripte aus, nur Bilder werden nachgeladen), .Tests (xUnit). Installer/Updates: Velopack, Setup `Multinado-win-Setup.exe`, Verknüpfungen Desktop und Startmenü. Update-Prüfung gegen https://multinado.email/releases/.
 
 ## 9. Offene Entscheidungen
 - Preismodell offen (Annahme 9).

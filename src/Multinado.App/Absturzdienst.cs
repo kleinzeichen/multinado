@@ -168,7 +168,14 @@ internal static partial class Absturzdienst
 
     public static async Task OffeneSendenAsync()
     {
-        if (!Produkt.DomainFestgelegt || !Directory.Exists(Postausgang)) return;
+        if (!Directory.Exists(Postausgang)) return;
+        if (Modus() == Nie)
+        {
+            // Einwilligung widerrufen: noch nicht gesendete Berichte verwerfen
+            foreach (var f in Directory.GetFiles(Postausgang, "*.txt")) try { File.Delete(f); } catch { }
+            return;
+        }
+        if (!Produkt.DomainFestgelegt) return;
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         foreach (var f in Directory.GetFiles(Postausgang, "*.txt"))
         {

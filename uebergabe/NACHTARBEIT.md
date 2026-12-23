@@ -8,7 +8,7 @@ Regeln: kein Opus für Entwicklung und normale QS (QS mit sonnet), Verschieben/L
 ## QS-Ablauf (Olli 2026-12-22 23:50)
 Nach jeder Version pruefroutine (sonnet) bis OK. Erst wenn sonnet-QS ohne offene Befunde UND alle Funktionen drin:
 Abschluss-QS mit Opus (ausdrücklich gewünscht). Ergibt Opus Änderungen: beheben → sonnet-QS bis OK → wieder Opus, bis Opus absegnet.
-Aktuelle QS-Stufe: 0.12.0 sonnet-QS nach 3 Runden ohne wichtige Befunde (gepusht 8159ada). Weiter: Entwicklung 0.13.0 (KI).
+Aktuelle QS-Stufe: Abschluss-QS (pruefroutine-final) mit sonnet über das Gesamtprojekt, danach Opus.
 
 ## Versionsplan
 - 0.11.0: Einordnungen-Liste (Tabelle kategorie, Regel.Kategorie = Record), lokaler Mailbestand (Tabelle mail, ordner_stand),
@@ -23,9 +23,10 @@ Aktuelle QS-Stufe: 0.12.0 sonnet-QS nach 3 Runden ohne wichtige Befunde (gepusht
 ## Stand
 - [x] 0.11.0 fertig, QS (sonnet, 3 Runden) ok, Paket gebaut, gepusht 0768c8e (2026-12-23 01:06)
 - [x] 0.12.0 Aufräumen + Hintergrundbetrieb, QS 3 Runden ok, gepusht 8159ada (01:21)
-- [ ] 0.13.0 KI
+- [x] 0.13.0 KI-Anbindung, QS 4 Runden bestanden, gepusht 9cece58
+- [x] 0.14.0 Spam-Verdacht kennzeichnen, .eml/Anhänge, Listen-Import/Regel-Export, Textfeld-Menü, Absturz-Nachfrage; QS 3 Runden bestanden, gepusht b595fca
 - [ ] Abschluss-QS sonnet → Opus
 
 ## Nächster Schritt
-0.13.0: KI-Anbindung (Claude Messages API, OpenAI, Gemini, Ollama) – Modellnamen per Doku/Websuche prüfen; Zustimmungsdialog;
-Stapel-Einordnung „Ohne Einordnung“ (nur Absender/Betreff/Auszug), Limit je Lauf, Test-Button; Bild-Freigaben-Liste; Textfeld-Kontextmenü.
+Abschluss-QS sonnet (pruefroutine-final) bis BESTANDEN, dann Opus-QS bis Absegnung; danach FACHSPEZIFIKATION/OFFENE_PUNKTE/START_NEUER_CHAT aktualisieren und Bericht an Olli.
+Bewusst nicht umgesetzt (braucht Olli): OAuth Gmail/Microsoft (App-Registrierung bei Google/Microsoft), Server-Skript fehler.php (Zugang aus ZUGAENGE_GEHEIM.md), Testzeitraum/Kauf (Preismodell offen), Code-Signierung.

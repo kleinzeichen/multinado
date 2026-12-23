@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 0.15.0
+- **Mehr Schutz vor ungewolltem Löschen**: Kennzeichen wie „behalten“, die du nachträglich in einem anderen Mailprogramm setzt, wirken beim nächsten Abruf, auch im Papierkorb. Geschützte Mails im Papierkorb werden nie endgültig gelöscht.
+- Holst du eine Mail in einem anderen Mailprogramm aus dem Multinado-Papierkorb zurück, räumt Multinado sie nicht erneut auf („bleibt (von dir zurückgeholt)“).
+- Ist die KI abgeschaltet, räumen ihre früheren Einordnungen nichts mehr auf.
+- Neue Spalte **Zustand** unter Postfächer; schlägt ein Abruf im Hintergrund fehl, erscheint ein Hinweis im Infobereich.
+- Spam-Ordner werden auch bei Servern ohne Ordnerkennzeichnung an üblichen Namen erkannt.
+- Aufräumen läuft direkt nach dem Einlesen, die KI-Einordnung danach.
+- Bilder in Mails werden im privaten Modus geladen (kein dauerhafter Cache, keine Cookies).
+- Absturzberichte: „Nie senden“ verwirft auch noch nicht gesendete Berichte.
+- Mehrfachauswahl in der Übersicht bleibt bei Aktualisierungen erhalten. Fristen sind auf 10 Jahre begrenzt.
+
 ## 0.14.0
 - **Spam-Verdacht** wird bei Postfächern, die aufräumen, auf dem Server gekennzeichnet („SpamVerdacht“, bei Gmail als Label) und nie verschoben oder gelöscht.
 - **Mail speichern (.eml)** und **Anhänge speichern** in der Mail-Ansicht, z. B. für Rechnungen und die Ablage.

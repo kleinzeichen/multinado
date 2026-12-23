@@ -17,7 +17,10 @@ public static class Bewertung
         {
             var seit = m.PapierkorbSeit ?? jetzt;
             var e = new Einordnung(Kategorie.Normal, null, null);
+            // Auch im Papierkorb gilt Schutz (z. B. Kennzeichen „behalten“ nachträglich gesetzt): dann nie endgültig löschen
+            if (Regelwerk.Einordnen(m.Kopf, regeln) is { Kategorie.Behandlung: Behandlung.Schuetzen } schutz) return new Entscheidung(Aktion.ImPapierkorb, schutz, null);
             if (papierkorbTage <= 0) return new Entscheidung(Aktion.ImPapierkorb, e, null);
+            papierkorbTage = Math.Min(papierkorbTage, Regelwerk.MaxFrist);
             var faellig = seit.AddDays(papierkorbTage);
             return new Entscheidung(faellig <= jetzt ? Aktion.Loeschen : Aktion.ImPapierkorb, e, faellig);
         }
@@ -28,6 +31,10 @@ public static class Bewertung
             if (!kiDarfAufraeumen && kat.Behandlung is Behandlung.Sofort or Behandlung.NachFrist)
                 return new Entscheidung(Aktion.Behalten, einordnung, null);
         }
-        return Regelwerk.Entscheiden(m.Kopf, einordnung, jetzt);
+        var ergebnis = Regelwerk.Entscheiden(m.Kopf, einordnung, jetzt);
+        // Vom Nutzer aus dem Papierkorb zurückgeholt: nicht erneut aufräumen
+        if (m.VomNutzerZurueck && ergebnis.Aktion is Aktion.InPapierkorb or Aktion.Abwarten)
+            return new Entscheidung(Aktion.Behalten, einordnung with { VomNutzerZurueck = true }, null);
+        return ergebnis;
     }
 }

@@ -23,8 +23,10 @@ public sealed class MailZeile(GespeicherteMail m, string postfach, Entscheidung 
     public string Ergebnis => E.Aktion switch
     {
         Aktion.Abwarten when E.FaelligAm is { } f => $"Papierkorb ab {f.LocalDateTime:dd.MM.yyyy}",
+        Aktion.ImPapierkorb when E.Einordnung.Kategorie.Behandlung == Behandlung.Schuetzen => "im Papierkorb, geschützt (wird nicht gelöscht)",
         Aktion.ImPapierkorb when E.FaelligAm is { } f => $"im Papierkorb, gelöscht ab {f.LocalDateTime:dd.MM.yyyy}",
         Aktion.Vorlegen when M.Erledigt => "erledigt",
+        Aktion.Behalten when E.Einordnung.VomNutzerZurueck => "bleibt (von dir zurückgeholt)",
         Aktion.Behalten when E.Einordnung.DurchKi && E.Einordnung.Kategorie.Behandlung is Behandlung.Sofort or Behandlung.NachFrist => "bleibt (KI-Vorschlag: aufräumen)",
         _ => Klartext.Aktionen[E.Aktion],
     };
@@ -65,7 +67,7 @@ public sealed class UebersichtView : UserControl
             else await Abrufdienst.StartenAsync();
         });
         _leeren = UiHelfer.Knopf("Papierkorb leeren …", (_, _) => PapierkorbLeeren(), sekundaer: true);
-        _leeren.ToolTip = "Löscht alle Mails im Multinado-Papierkorb der Postfächer, die aufräumen, sofort endgültig vom Mailserver.";
+        _leeren.ToolTip = "Löscht alle Mails im Multinado-Papierkorb der Postfächer, die aufräumen, sofort endgültig vom Mailserver (geschützte ausgenommen).";
         _postfach = UiHelfer.Auswahl([Alle, .. konten.Select(k => k.Name)], Alle);
         _postfach.SelectionChanged += (_, _) => Filtern();
         _postfach.ToolTip = "Nur die Mails eines Postfachs zeigen.";
@@ -185,7 +187,7 @@ public sealed class UebersichtView : UserControl
         var passt = Filter().FirstOrDefault(f => f.Schluessel == _filter).Passt ?? (_ => true);
         var konto = _postfach.SelectedItem as string ?? Alle;
         var suche = _suche.Text.Trim();
-        var gewaehlt = (_tabelle.SelectedItem as MailZeile)?.M.Id;
+        var gewaehlt = _tabelle.SelectedItems.OfType<MailZeile>().Select(z => z.M.Id).ToHashSet();
         var liste = _zeilen.Where(z => passt(z) && (konto == Alle || z.Postfach == konto)
             && (suche.Length == 0 || z.Absender.Contains(suche, StringComparison.OrdinalIgnoreCase) || z.Betreff.Contains(suche, StringComparison.OrdinalIgnoreCase))).ToList();
         var sortierung = _tabelle.Items.SortDescriptions.ToList();
@@ -195,7 +197,8 @@ public sealed class UebersichtView : UserControl
         _tabelle.ItemsSource = liste;
         foreach (var sd in sortierung) _tabelle.Items.SortDescriptions.Add(sd);
         for (var i = 0; i < richtung.Count; i++) _tabelle.Columns[i].SortDirection = richtung[i];
-        if (gewaehlt is { } id && liste.FirstOrDefault(z => z.M.Id == id) is { } w) _tabelle.SelectedItem = w;
+        // Mehrfachauswahl über die Aktualisierung hinweg erhalten
+        foreach (var w in liste.Where(z => gewaehlt.Contains(z.M.Id))) _tabelle.SelectedItems.Add(w);
         if (positionHalten) rolle?.ScrollToVerticalOffset(offset);
         else rolle?.ScrollToTop();
         if (_zeilen.Count == 0 && App.Konten.Alle().Any(k => k.Aktiv) && !Abrufdienst.Laeuft && Abrufdienst.Status.Length == 0)
@@ -267,7 +270,7 @@ public sealed class UebersichtView : UserControl
     void Zurueckholen(List<MailZeile> mails)
     {
         var absender = mails.Select(m => m.M.Kopf.Absender).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        // Standardmäßig an: ohne Behalten-Regel käme die Mail beim nächsten Abruf wieder in den Papierkorb
+        // Standardmäßig an: die Mail selbst bleibt ohnehin, die Regel behält auch künftige Mails dieses Absenders
         var regel = absender.Count == 0 ? null : new CheckBox
         {
             IsChecked = true, Margin = new Thickness(0, 0, 0, 12),
@@ -275,7 +278,7 @@ public sealed class UebersichtView : UserControl
         };
         var a = Meldung.Zeigen("Aus dem Papierkorb zurückholen",
             (mails.Count == 1 ? "Die Mail kommt zurück in den Posteingang." : $"Die {mails.Count:N0} Mails kommen zurück in den Posteingang.") +
-            " Ohne Behalten-Regel sortiert Multinado sie beim nächsten Abruf nach den übrigen Regeln, also womöglich wieder in den Papierkorb. " +
+            " Dort bleibt sie, Multinado räumt sie nicht erneut auf. Künftige Mails desselben Absenders sortiert Multinado aber weiter nach den Regeln, also womöglich wieder in den Papierkorb. " +
             "Eine Behalten-Regel steht oben in der Liste: Mails dieses Absenders bleiben dann einfach liegen und werden auch nicht mehr als wichtig vorgelegt.",
             Meldung.Art.Frage, null, regel, 0, "Zurückholen", "Abbrechen");
         if (a.Button != 0) return;
@@ -298,12 +301,19 @@ public sealed class UebersichtView : UserControl
 
     void PapierkorbLeeren()
     {
-        var korb = _zeilen.Where(z => z.M.Papierkorb && Raeumt(z)).ToList();
-        if (korb.Count == 0) return;
+        var alle = _zeilen.Where(z => z.M.Papierkorb && Raeumt(z)).ToList();
+        var korb = alle.Where(z => z.E.Einordnung.Kategorie.Behandlung != Behandlung.Schuetzen).ToList();
+        var geschuetzt = alle.Count - korb.Count;
+        if (korb.Count == 0)
+        {
+            if (geschuetzt > 0) UiHelfer.Info($"Im Papierkorb liegen nur geschützte Mails ({geschuetzt:N0}). Sie werden nie gelöscht.");
+            return;
+        }
         var konten = korb.Select(z => z.M.KontoId).Distinct().ToList();
         var a = Meldung.Zeigen("Papierkorb leeren?",
             $"{korb.Count:N0} Mails im Multinado-Papierkorb werden sofort endgültig vom Mailserver gelöscht" +
-            (konten.Count > 1 ? $" (in {konten.Count} Postfächern)." : ".") + "\n\nDas lässt sich nicht rückgängig machen. " +
+            (konten.Count > 1 ? $" (in {konten.Count} Postfächern)." : ".") +
+            (geschuetzt > 0 ? $" {geschuetzt:N0} geschützte Mails (z. B. Kennzeichen „behalten“) bleiben liegen." : "") + "\n\nDas lässt sich nicht rückgängig machen. " +
             "Ausnahme Gmail: Dort landen die Mails im Gmail-Papierkorb, den Gmail nach 30 Tagen selbst leert; Mails, die zusätzlich noch im Posteingang oder unter einem anderen Label liegen, löscht Multinado nicht.",
             Meldung.Art.Warnung, null, null, 1, "Endgültig löschen", "Abbrechen");
         if (a.Button != 0) return;

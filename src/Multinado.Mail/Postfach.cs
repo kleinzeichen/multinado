@@ -30,6 +30,10 @@ public interface IPostfachVerbindung : IAsyncDisposable
     Task<IReadOnlyList<uint>> EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct);
     /// <summary>Versieht Mails mit einem Kennzeichen (IMAP-Keyword, bei Gmail ein Label; erlaubt der Server keine eigenen Keywords: Fähnchen). Verschiebt und löscht nichts.</summary>
     Task MarkierenAsync(string ordner, IReadOnlyList<uint> uids, string kennzeichen, CancellationToken ct);
+    /// <summary>Aktuelle Kennzeichen (Keywords, bei Gmail Labels) der angegebenen Mails, nur lesend.</summary>
+    Task<IReadOnlyDictionary<uint, IReadOnlyList<string>>> KennzeichenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct);
+    /// <summary>Message-ID der angegebenen Mails (nur die Kopfzeile), nur lesend.</summary>
+    Task<IReadOnlyDictionary<uint, string>> MessageIdsAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct);
 }
 
 /// <summary>IMAP-Umsetzung mit MailKit. Lesen immer nur lesend geöffnet (Mails bleiben ungelesen).</summary>
@@ -52,6 +56,16 @@ public sealed class ImapVerbindung : IPostfachVerbindung
         try { return _client.GetFolder(SpecialFolder.Junk); } catch { return null; }
     }
 
+    /// <summary>Server ohne SPECIAL-USE: Spam-Ordner an üblichen Namen erkennen.</summary>
+    async Task<IMailFolder?> SpamNachNameAsync(CancellationToken ct)
+    {
+        string[] namen = ["Spam", "Junk", "Junk-E-Mail", "Junk E-Mail", "Junk Email", "Junk-Mail", "Bulk Mail"];
+        foreach (var basis in new[] { _client.GetFolder(_client.PersonalNamespaces[0]), _client.Inbox })
+            foreach (var n in namen)
+                try { return await basis.GetSubfolderAsync(n, ct); } catch (FolderNotFoundException) { } catch (ImapCommandException) { }
+        return null;
+    }
+
     async Task<IMailFolder?> PapierkorbSuchenAsync(string name, CancellationToken ct)
     {
         var wurzel = _client.GetFolder(_client.PersonalNamespaces[0]);
@@ -64,7 +78,7 @@ public sealed class ImapVerbindung : IPostfachVerbindung
     public async Task<IReadOnlyList<OrdnerInfo>> OrdnerAsync(string papierkorbName, CancellationToken ct)
     {
         var l = new List<OrdnerInfo> { new(_client.Inbox.FullName, OrdnerArt.Posteingang) };
-        if (Junk() is { } j) l.Add(new(j.FullName, OrdnerArt.Spam));
+        if ((Junk() ?? await SpamNachNameAsync(ct)) is { } j) l.Add(new(j.FullName, OrdnerArt.Spam));
         if (await PapierkorbSuchenAsync(papierkorbName, ct) is { } p) l.Add(new(p.FullName, OrdnerArt.Papierkorb));
         return l;
     }
@@ -135,6 +149,36 @@ public sealed class ImapVerbindung : IPostfachVerbindung
         return uids;
     }
 
+    public async Task<IReadOnlyDictionary<uint, IReadOnlyList<string>>> KennzeichenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
+    {
+        var d = new Dictionary<uint, IReadOnlyList<string>>();
+        if (uids.Count == 0) return d;
+        var f = await OeffnenAsync(ordner, FolderAccess.ReadOnly, ct);
+        var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Flags;
+        if ((_client.Capabilities & ImapCapabilities.GMailExt1) != 0) items |= MessageSummaryItems.GMailLabels;
+        foreach (var teil in uids.Chunk(2000))
+            foreach (var s in await f.FetchAsync(teil.Select(u => new UniqueId(f.UidValidity, u)).ToList(), items, ct))
+            {
+                var l = new List<string>();
+                if (s.Keywords is not null) l.AddRange(s.Keywords);
+                if (s.GMailLabels is not null) l.AddRange(s.GMailLabels);
+                d[s.UniqueId.Id] = l;
+            }
+        return d;
+    }
+
+    public async Task<IReadOnlyDictionary<uint, string>> MessageIdsAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
+    {
+        var d = new Dictionary<uint, string>();
+        if (uids.Count == 0) return d;
+        var f = await OeffnenAsync(ordner, FolderAccess.ReadOnly, ct);
+        var anfrage = new FetchRequest(MessageSummaryItems.UniqueId) { Headers = new HeaderSet([MimeKit.HeaderId.MessageId]) };
+        foreach (var teil in uids.Chunk(1000))
+            foreach (var s in await f.FetchAsync(teil.Select(u => new UniqueId(f.UidValidity, u)).ToList(), anfrage, ct))
+                if (s.Headers?[MimeKit.HeaderId.MessageId] is { Length: > 0 } mid) d[s.UniqueId.Id] = (MimeKit.Utils.MimeUtils.EnumerateReferences(mid).FirstOrDefault() ?? mid).Trim().Trim('<', '>');
+        return d;
+    }
+
     public async Task MarkierenAsync(string ordner, IReadOnlyList<uint> uids, string kennzeichen, CancellationToken ct)
     {
         if (uids.Count == 0) return;
@@ -198,6 +242,28 @@ public static class Abgleich
             }
         }
         return new AbgleichErgebnis(neu, offen.Sum(x => x.Uids.Count), entfernt);
+    }
+
+    /// <summary>
+    /// Einmal je Abruf, unmittelbar vor dem Aufräumen: Kennzeichen aller bekannten Mails nachladen (ein später gesetztes „behalten“ muss wirken)
+    /// und fehlende Message-IDs nachtragen (Bestand aus älteren Versionen), damit zurückgeholte Mails erkannt werden. Nur lesend.
+    /// </summary>
+    public static async Task AuffrischenAsync(IPostfachVerbindung v, MailRepository repo, long kontoId, string papierkorbName, CancellationToken ct)
+    {
+        foreach (var o in await v.OrdnerAsync(papierkorbName, ct).ConfigureAwait(false))
+        {
+            var stand = repo.Stand(kontoId, o.Name);
+            var (validity, uids) = await v.UidsAsync(o.Name, ct).ConfigureAwait(false);
+            if (stand is null || stand.UidValidity != validity) continue;   // neu nummeriert: erst der nächste Abgleich bringt Ordnung
+            var server = uids.ToHashSet();
+            var bekannt = repo.Uids(kontoId, o.Name).Where(server.Contains).ToList();
+            if (bekannt.Count == 0) continue;
+            repo.KennzeichenAbgleichen(kontoId, o.Name, await v.KennzeichenAsync(o.Name, bekannt, ct).ConfigureAwait(false), Ausfuehrung.Kennzeichen);
+            var ohne = repo.UidsOhneMessageId(kontoId, o.Name).Where(server.Contains).ToList();
+            if (ohne.Count > 0) repo.MessageIdsSetzen(kontoId, o.Name, await v.MessageIdsAsync(o.Name, ohne, ct).ConfigureAwait(false));
+        }
+        // Alles im Papierkorb merken, auch was der Nutzer selbst hineingezogen hat: holt er es zurück, bleibt es
+        repo.PapierkorbMerken(kontoId, DateTimeOffset.Now);
     }
 }
 
@@ -268,6 +334,7 @@ public static class Ausfuehrung
                 foreach (var paket in gruppe.Chunk(Abgleich.Paket))
                 {
                     Pruefen();
+                    repo.VerschiebenMerken(kontoId, paket.Select(m => m.Kopf.MessageId), DateTimeOffset.Now);   // vorher: auch bei Abbruch danach bekannt
                     await v.VerschiebenAsync(gruppe.Key, paket.Select(m => m.Uid).ToList(), korb, ct).ConfigureAwait(false);
                     repo.Entfernen(kontoId, gruppe.Key, paket.Select(m => m.Uid));
                     verschoben.AddRange(paket.Select(m => m.Id));
@@ -289,6 +356,7 @@ public static class Ausfuehrung
             foreach (var paket in zurueck.Where(m => m.KontoId == kontoId && m.Papierkorb && m.Ordner == korb).Chunk(Abgleich.Paket))
             {
                 Pruefen();
+                repo.VerschiebenMerken(kontoId, paket.Select(m => m.Kopf.MessageId), DateTimeOffset.Now);   // damit sie danach im Posteingang bleibt
                 await v.VerschiebenAsync(korb, paket.Select(m => m.Uid).ToList(), eingang, ct).ConfigureAwait(false);
                 repo.Entfernen(kontoId, korb, paket.Select(m => m.Uid));
                 zurueckgeholt.AddRange(paket.Select(m => m.Id));

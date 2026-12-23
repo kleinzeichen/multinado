@@ -108,7 +108,9 @@ internal static class MailAnsicht
                 flaeche.Child = web;
                 var ordner = Path.Combine(App.Bootstrap.DatenWurzel, "webview2");
                 var umgebung = await CoreWebView2Environment.CreateAsync(null, ordner);
-                await web.EnsureCoreWebView2Async(umgebung);
+                var optionen = umgebung.CreateCoreWebView2ControllerOptions();
+                optionen.IsInPrivateModeEnabled = true;   // kein dauerhafter Cache, keine Cookies: Bild-Server erkennen dich nicht über Mails hinweg wieder
+                await web.EnsureCoreWebView2Async(umgebung, optionen);
                 var core = web.CoreWebView2;
                 var s = core.Settings;
                 s.IsScriptEnabled = false; s.AreDefaultScriptDialogsEnabled = false; s.IsWebMessageEnabled = false;

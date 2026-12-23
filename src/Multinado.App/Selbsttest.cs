@@ -27,6 +27,25 @@ internal static class Selbsttest
         Infobereich.Beenden(0);
     }
 
+    static int s_bildNr;
+
+    /// <summary>Nur für Entwickler (Umgebungsvariable MULTINADO_BILDER = Zielordner): Fenster als PNG ablegen, um das Layout zu prüfen.</summary>
+    static void Bild(Window w)
+    {
+        if (Environment.GetEnvironmentVariable("MULTINADO_BILDER") is not { Length: > 0 } ordner || w.Content is not FrameworkElement inhalt) return;
+        try
+        {
+            Directory.CreateDirectory(ordner);
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Max(1, inhalt.ActualWidth), (int)Math.Max(1, inhalt.ActualHeight), 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bmp.Render(inhalt);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var f = File.Create(Path.Combine(ordner, $"{++s_bildNr:00}-{string.Concat((w.Title ?? "fenster").Where(char.IsLetterOrDigit))}.png"));
+            enc.Save(f);
+        }
+        catch { }
+    }
+
     public static void Starten()
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
@@ -37,7 +56,11 @@ internal static class Selbsttest
             void Schliesser()
             {
                 var z = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-                z.Tick += (_, _) => { z.Stop(); foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w != App.Hauptfenster).ToList()) w.Close(); };
+                z.Tick += (_, _) =>
+                {
+                    z.Stop();
+                    foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w != App.Hauptfenster).ToList()) { Bild(w); w.Close(); }
+                };
                 z.Start();
             }
             void Pruefe(string name, Action a)
@@ -45,7 +68,7 @@ internal static class Selbsttest
                 try { a(); erg.AppendLine(name + ": ok"); } catch (Exception ex) { erg.AppendLine(name + ": FEHLER " + ex.Message); }
             }
             foreach (var b in MainWindow.Bereiche)
-                Pruefe("Seite " + b, () => { Schliesser(); new Window { Content = MainWindow.Seite(b), Width = 900, Height = 600, Owner = App.Hauptfenster }.ShowDialog(); });
+                Pruefe("Seite " + b, () => { Schliesser(); new Window { Title = b, Content = MainWindow.Seite(b), Width = 1100, Height = 700, Owner = App.Hauptfenster }.ShowDialog(); });
             Pruefe("Hilfefenster", () =>
             {
                 foreach (var thema in HilfeTexte.Themen) Views.HilfeFenster.Zeigen(thema);

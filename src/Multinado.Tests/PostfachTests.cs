@@ -54,6 +54,12 @@ sealed class TestPostfach : IPostfachVerbindung
     }
 
     public List<string> Markierungen = [];
+    public Task<IReadOnlyDictionary<uint, string>> MessageIdsAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<uint, string>>(uids.Where(Ordnerliste[ordner].Mails.ContainsKey).Where(u => Ordnerliste[ordner].Mails[u].MessageId.Length > 0)
+            .ToDictionary(u => u, u => Ordnerliste[ordner].Mails[u].MessageId));
+    public Task<IReadOnlyDictionary<uint, IReadOnlyList<string>>> KennzeichenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<uint, IReadOnlyList<string>>>(uids.Where(Ordnerliste[ordner].Mails.ContainsKey)
+            .ToDictionary(u => u, u => (IReadOnlyList<string>)(Ordnerliste[ordner].Mails[u].Kennzeichen ?? [])));
     public Task MarkierenAsync(string ordner, IReadOnlyList<uint> uids, string kennzeichen, CancellationToken ct)
     {
         foreach (var u in uids)
@@ -318,5 +324,76 @@ public sealed class PostfachTests : IDisposable
         r = await Ausfuehrung.AusfuehrenAsync(p, _mails, _konto, Korb, [], [], [], default, markieren: nochmal);
         Assert.Empty(r.MarkiertIds);
         Assert.Single(p.Markierungen);
+    }
+
+    [Fact]
+    public async Task Nachtraeglich_gesetztes_behalten_schuetzt_auch_im_Papierkorb()
+    {
+        var p = new TestPostfach();
+        p.Ordnerliste["INBOX"].Ablegen(M("werbung@spam.de", "Angebot"));
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        var regeln = new RegelnRepository(_db).Alle();
+        var kat = new KategorienRepository(_db).Alle().ToDictionary(k => k.Id);
+        // im anderen Mailprogramm nachträglich „behalten“ vergeben
+        var uid = p.Ordnerliste["INBOX"].Mails.Keys.Single();
+        p.Ordnerliste["INBOX"].Mails[uid] = p.Ordnerliste["INBOX"].Mails[uid] with { Kennzeichen = ["behalten"] };
+        await Abgleich.AuffrischenAsync(p, _mails, _konto, Korb, default);
+        var m = _mails.Alle(_konto).Single();
+        Assert.Contains("behalten", m.Kopf.Kennzeichen!);
+        Assert.Equal(Behandlung.Schuetzen, Bewertung.Entscheiden(m, regeln, kat, Jetzt, 30, false).Einordnung.Kategorie.Behandlung);
+        // auch im Papierkorb: nie endgültig löschen
+        var imKorb = m with { Papierkorb = true, PapierkorbSeit = Jetzt.AddDays(-400) };
+        Assert.Equal(Aktion.ImPapierkorb, Bewertung.Entscheiden(imKorb, regeln, kat, Jetzt, 30, false).Aktion);
+        // auch bei Frist 0 als geschützt erkennbar (wichtig für „Papierkorb leeren“)
+        Assert.Equal(Behandlung.Schuetzen, Bewertung.Entscheiden(imKorb, regeln, kat, Jetzt, 0, false).Einordnung.Kategorie.Behandlung);
+    }
+
+    [Fact]
+    public async Task Vom_Nutzer_zurueckgeholte_Mail_wird_nicht_erneut_aufgeraeumt()
+    {
+        var p = new TestPostfach();
+        p.Ordnerliste["INBOX"].Ablegen(M("werbung@spam.de", "Angebot") with { MessageId = "<abc@spam.de>" });
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        var r = await Ausfuehrung.AusfuehrenAsync(p, _mails, _konto, Korb, _mails.Alle(_konto), [], [], default);
+        Assert.Equal(1, r.Verschoben);
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        // Nutzer zieht die Mail in einem anderen Mailprogramm zurück in den Posteingang (neue UID)
+        var korbUid = p.Ordnerliste[Korb].Mails.Keys.Single();
+        await p.VerschiebenAsync(Korb, [korbUid], "INBOX", default);
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        var m = _mails.Alle(_konto).Single();
+        Assert.False(m.Papierkorb);
+        Assert.True(m.VomNutzerZurueck);
+        var regeln = new RegelnRepository(_db).Alle();
+        var kat = new KategorienRepository(_db).Alle().ToDictionary(k => k.Id);
+        var unerwuenscht = new Regel(1, "weg", Feld.AbsenderDomain, Vergleich.EndetMit, ["spam.de"], Kategorie.Unerwuenscht);
+        var e = Bewertung.Entscheiden(m, [unerwuenscht, .. regeln], kat, Jetzt, 30, false);
+        Assert.Equal(Aktion.Behalten, e.Aktion);
+        Assert.True(e.Einordnung.VomNutzerZurueck);
+    }
+
+    [Fact]
+    public async Task Fehlende_MessageId_aus_altem_Bestand_wird_nachgetragen()
+    {
+        var p = new TestPostfach();
+        var uid = p.Ordnerliste["INBOX"].Ablegen(M("werbung@spam.de", "Angebot"));   // eingelesen „ohne“ Message-ID, wie vor 0.15.0
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        Assert.Equal("", _mails.Alle(_konto).Single().Kopf.MessageId);
+        p.Ordnerliste["INBOX"].Mails[uid] = p.Ordnerliste["INBOX"].Mails[uid] with { MessageId = "alt@spam.de" };
+        await Abgleich.AuffrischenAsync(p, _mails, _konto, Korb, default);
+        Assert.Equal("alt@spam.de", _mails.Alle(_konto).Single().Kopf.MessageId);
+    }
+
+    [Fact]
+    public async Task Selbst_in_den_Papierkorb_gezogene_Mail_bleibt_nach_dem_Zurueckholen()
+    {
+        var p = new TestPostfach();
+        p.Ordnerliste.TryAdd(Korb, new TestPostfach.Ordner(OrdnerArt.Papierkorb));
+        p.Ordnerliste[Korb].Ablegen(M("werbung@spam.de", "Angebot") with { MessageId = "eigen@spam.de" });   // vom Nutzer selbst hineingezogen
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        await Abgleich.AuffrischenAsync(p, _mails, _konto, Korb, default);
+        await p.VerschiebenAsync(Korb, [p.Ordnerliste[Korb].Mails.Keys.Single()], "INBOX", default);
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        Assert.True(_mails.Alle(_konto).Single().VomNutzerZurueck);
     }
 }

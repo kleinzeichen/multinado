@@ -1,24 +1,24 @@
 {
     "produkt":  "Multinado",
-    "version":  "0.14.0",
-    "quelltextVersion":  "0.14.0",
+    "version":  "0.15.0",
+    "quelltextVersion":  "0.15.0",
     "versionHinweis":  null,
     "setup":  {
                   "name":  "Multinado-win-Setup.exe",
-                  "bytes":  92419093,
+                  "bytes":  92426352,
                   "mb":  88.1,
-                  "sha256":  "520240154cb300905be381b948dfefc523fa8c4317e3735a4fe2160118a13b19",
-                  "zeitstempel":  "2026-12-23T01:46:36+01:00",
+                  "sha256":  "8c9777bbad71a3b5ce9a28f81d663d6cd8b3dab35756cde2c0e19b350a69299d",
+                  "zeitstempel":  "2026-12-23T02:02:23+01:00",
                   "downloadUrl":  "https://multinado.email/releases/Multinado-win-Setup.exe"
               },
     "update":  {
-                   "name":  "Multinado-0.14.0-full.nupkg",
-                   "bytes":  84794901,
+                   "name":  "Multinado-0.15.0-full.nupkg",
+                   "bytes":  84802160,
                    "mb":  80.9,
-                   "sha256":  "7fe82b062efff8e95ad724462203664467c25797226672598b165b2b62da9fd7",
-                   "url":  "https://multinado.email/releases/Multinado-0.14.0-full.nupkg"
+                   "sha256":  "85832ae5f490e46d80bde694472ac3d44788f2b5aad99de787aca8b127b72e84",
+                   "url":  "https://multinado.email/releases/Multinado-0.15.0-full.nupkg"
                },
     "updateUrl":  "https://multinado.email/releases/release.json",
     "downloadSeite":  "https://multinado.email/download",
-    "erzeugt":  "2026-12-23T01:46:36+01:00"
+    "erzeugt":  "2026-12-23T02:02:24+01:00"
 }

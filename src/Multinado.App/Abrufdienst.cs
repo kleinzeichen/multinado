@@ -19,6 +19,10 @@ internal static class Abrufdienst
 
     /// <summary>Neue Mails, die dir vorgelegt werden (Absender, Betreff); für den Hinweis im Infobereich.</summary>
     public static event Action<IReadOnlyList<MailKopf>>? NeueWichtige;
+    /// <summary>Ein Postfach konnte nicht abgerufen werden (Name, Fehlertext), z. B. weil das Passwort nicht mehr stimmt.</summary>
+    public static event Action<string, string>? AbrufFehler;
+    /// <summary>Letzter Fehler je Postfach seit Programmstart (gelöscht nach einem erfolgreichen Abruf).</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> LetzteFehler = new();
 
     public static bool Laeuft { get; private set; }
     public static string Status { get; private set; } = "";
@@ -124,7 +128,7 @@ internal static class Abrufdienst
         {
             ct.ThrowIfCancellationRequested();
             var pw = Passwortschutz.Lesen(k.PasswortGeschuetzt);
-            if (pw is null) { meldungen.Add($"{k.Name}: kein Passwort gespeichert."); continue; }
+            if (pw is null) { meldungen.Add($"{k.Name}: kein Passwort gespeichert."); Fehler(k, "kein Passwort gespeichert"); continue; }
             try
             {
                 Melden($"{k.Name}: Verbindung wird aufgebaut …");
@@ -146,9 +150,11 @@ internal static class Abrufdienst
                     } while (e.Offen > 0 && e.Neu > 0);
                 }
                 await EinlesenAsync();
-                var ki = await KiAsync(k, ct);
-                if (k.LetzterAbruf is { } letzter) WichtigeMelden(k, vorher, letzter);
+                Melden($"{k.Name}: prüft Kennzeichen …");
+                await Abgleich.AuffrischenAsync(v, App.Mails, k.Id, k.PapierkorbOrdner, ct);
                 Protokollieren(k);
+                // Aufräumen direkt nach dem Einlesen, solange die Verbindung frisch ist; die KI (kann dauern) danach,
+                // ihre Einordnungen werden beim nächsten Abruf ausgeführt
                 var aufgeraeumt = await AufraeumenAsync(v, k, ct);
                 if (aufgeraeumt.Length > 0)
                 {
@@ -157,18 +163,29 @@ internal static class Abrufdienst
                     (neu, entfernt) = (n0, e0);
                     Protokollieren(k);
                 }
+                var ki = await KiAsync(k, ct);
+                if (ki.Length > 0) Protokollieren(k);
+                if (k.LetzterAbruf is { } letzter) WichtigeMelden(k, vorher, letzter);   // nach der KI: auch was sie als wichtig erkennt
                 App.Konten.AbrufVermerken(k.Id, DateTimeOffset.Now);
+                LetzteFehler.TryRemove(k.Id, out _);
                 var stand = App.Mails.Fortschritt().GetValueOrDefault(k.Id);
                 meldungen.Add($"{k.Name}: {stand.Lokal:N0} Mails im Bestand" + (neu > 0 ? $", {neu:N0} neu eingelesen" : ", nichts Neues") +
                     (entfernt > 0 ? $", {entfernt:N0} nicht mehr auf dem Server" : "") + aufgeraeumt + ki + ".");
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { meldungen.Add($"{k.Name}: {ImapDienst.Fehlertext(ex)}"); }
+            catch (Exception ex) { meldungen.Add($"{k.Name}: {ImapDienst.Fehlertext(ex)}"); Fehler(k, ImapDienst.Fehlertext(ex)); }
         }
         return $"Abruf beendet um {DateTime.Now:HH:mm} Uhr. " + string.Join(" ", meldungen);
     }
 
     /// <summary>Schreibt ins Protokoll nur Mails, deren Einordnung oder Ergebnis sich seit dem letzten Eintrag geändert hat.</summary>
+    static void Fehler(Konto k, string text)
+    {
+        var neu = !LetzteFehler.TryGetValue(k.Id, out var alt) || alt != text;
+        LetzteFehler[k.Id] = text;
+        if (neu) Auf(() => AbrufFehler?.Invoke(k.Name, text));   // nur beim ersten Auftreten melden, nicht alle 15 Minuten
+    }
+
     static void Protokollieren(Konto k)
     {
         if (!App.Einstellungen.Wahrheit("protokoll.aktiv")) return;
@@ -296,7 +313,8 @@ internal static class Abrufdienst
         }
         var paare = mails.Zip(Auswertung.Erstellen(mails)).ToList();
         var weg = paare.Where(p => !p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (p.Second.Aktion == Aktion.InPapierkorb || wegIds.Contains(p.First.Id))).ToList();
-        var loeschen = paare.Where(p => p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (loeschIds.Contains(p.First.Id) || p.Second.Aktion == Aktion.Loeschen)).ToList();
+        var loeschen = paare.Where(p => p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (p.Second.Aktion == Aktion.Loeschen
+            || (loeschIds.Contains(p.First.Id) && p.Second.Einordnung.Kategorie.Behandlung != Behandlung.Schuetzen))).ToList();   // geschützte nie, auch nicht beim Leeren
         var zurueck = paare.Where(p => p.First.Papierkorb && zurueckIds.Contains(p.First.Id)).ToList();
         var markieren = paare.Where(p => !p.First.Papierkorb && p.Second.Aktion == Aktion.Markieren && !Ausfuehrung.Markiert(p.First) && !wegIds.Contains(p.First.Id)).ToList();
         if (weg.Count + loeschen.Count + zurueck.Count + markieren.Count == 0) { Erledigt(); return ""; }
@@ -348,7 +366,8 @@ internal static class Auswertung
         var regeln = App.Regeln.Alle();
         var kategorien = App.Kategorien.Alle().ToDictionary(k => k.Id);
         var tage = App.Einstellungen.Ganzzahl("fristen.papierkorb_tage");
-        var kiAufraeumen = App.Einstellungen.Wahrheit("ki.darf_aufraeumen");
+        // Ist die KI abgeschaltet, räumen ihre gespeicherten Einordnungen auch nicht mehr auf (nur noch Vorschlag)
+        var kiAufraeumen = App.Einstellungen.Wahrheit("ki.darf_aufraeumen") && KiZugang.AnbieterAus(App.Einstellungen.Text("ki.anbieter")) != KiAnbieter.Keine;
         var jetzt = DateTimeOffset.Now;
         return mails.Select(m => Bewertung.Entscheiden(m, regeln, kategorien, jetzt, tage, kiAufraeumen)).ToList();
     }

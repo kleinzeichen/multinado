@@ -55,7 +55,8 @@ public sealed record MailKopf(
     string Text = "",
     bool HatAbmeldeLink = false,
     bool ImSpamOrdner = false,
-    IReadOnlyList<string>? Kennzeichen = null)
+    IReadOnlyList<string>? Kennzeichen = null,
+    string MessageId = "")
 {
     public string AbsenderDomain
     {
@@ -97,6 +98,8 @@ public sealed record Einordnung(Kategorie Kategorie, Regel? Regel, int? FristTag
 {
     /// <summary>Wahr, wenn keine Regel gegriffen hat und die KI die Einordnung vorgeschlagen hat.</summary>
     public bool DurchKi { get; init; }
+    /// <summary>Wahr, wenn der Nutzer die Mail aus dem Papierkorb zurückgeholt hat und sie deshalb bleibt.</summary>
+    public bool VomNutzerZurueck { get; init; }
 }
 
 /// <summary>Was mit der Mail geschehen soll.</summary>
