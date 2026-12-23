@@ -116,6 +116,8 @@ public enum Aktion
     ImPapierkorb,
     /// <summary>Liegt im Multinado-Papierkorb und hat die Frist erreicht: endgültig vom Server löschen.</summary>
     Loeschen,
+    /// <summary>Nur im Protokoll: vom Nutzer aus dem Multinado-Papierkorb in den Posteingang zurückgeholt.</summary>
+    Zurueckgeholt,
 }
 
 public sealed record Entscheidung(Aktion Aktion, Einordnung Einordnung, DateTimeOffset? FaelligAm);

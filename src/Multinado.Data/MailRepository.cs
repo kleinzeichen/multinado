@@ -179,6 +179,14 @@ public sealed class MailRepository(Datenbank db)
     }
 
     /// <summary>Anzahl Mails im lokalen Bestand und laut Server je Postfach.</summary>
+    /// <summary>Höchste vergebene Id (0 bei leerem Bestand); neue Mails haben größere Ids.</summary>
+    public long MaxId()
+    {
+        using var c = db.Oeffnen();
+        using var cmd = c.Befehl("SELECT COALESCE(MAX(id), 0) FROM mail");
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
     public Dictionary<long, (int Lokal, int Server)> Fortschritt()
     {
         using var c = db.Oeffnen();

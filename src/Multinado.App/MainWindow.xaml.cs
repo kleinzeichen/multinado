@@ -45,7 +45,8 @@ public partial class MainWindow : Window
             if (App.Konten.Alle().Any(k => k.Aktiv)) await Abrufdienst.StartenAsync();
         };
         if (!Environment.GetCommandLineArgs().Any(a => a is "--selbsttest" or "--abruftest")) abrufTimer.Start();
-        ModusText.Text = "Beta · Multinado liest nur und verändert auf dem Mailserver nichts.";
+        ModusAktualisieren();
+        Abrufdienst.StatusGeaendert += ModusAktualisieren;
     }
 
     public void Anzeigen(string bereich) => Navigation.SelectedItem = bereich;
@@ -65,8 +66,20 @@ public partial class MainWindow : Window
         _ => new TextBlock { Text = name },
     };
 
-    void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+    void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
         Inhalt.Content = Seite(Navigation.SelectedItem as string ?? "Übersicht");
+        ModusAktualisieren();
+    }
+
+    /// <summary>Zeile unten in der Seitenleiste: ob Multinado auf dem Mailserver etwas verändert.</summary>
+    public void ModusAktualisieren()
+    {
+        var n = App.Konten.Alle().Count(k => k.Aktiv && !k.Vorschau);
+        ModusText.Text = n == 0
+            ? "Beta · Alle Postfächer stehen auf „Nur Vorschau“: Multinado verändert auf dem Mailserver nichts."
+            : $"Beta · {(n == 1 ? "1 Postfach räumt" : $"{n} Postfächer räumen")} auf: Multinado verschiebt dort Mails in den Multinado-Papierkorb und löscht sie nach Frist.";
+    }
 
     void HilfeButton_Click(object sender, RoutedEventArgs e)
     {
@@ -151,10 +164,12 @@ public partial class MainWindow : Window
                 UpdateText.Text = $"Update wird geladen … {p} %";
             }));
             UpdateText.Text = "Update wird installiert, Multinado startet neu …";
+            Infobereich.Entsorgen();
             _updates.ApplyUpdatesAndRestart(_updateInfo);
         }
         catch (Exception ex)
         {
+            Infobereich.Zeigen(this);   // das Symbol ist schon entfernt: Fenster sichtbar lassen, sonst liefe Multinado unsichtbar weiter
             UpdateText.Text = "Update fehlgeschlagen";
             UpdateText.ToolTip = ex.Message;
             UpdateFortschritt.Visibility = Visibility.Collapsed;

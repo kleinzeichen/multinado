@@ -8,7 +8,7 @@ Regeln: kein Opus für Entwicklung und normale QS (QS mit sonnet), Verschieben/L
 ## QS-Ablauf (Olli 2026-12-22 23:50)
 Nach jeder Version pruefroutine (sonnet) bis OK. Erst wenn sonnet-QS ohne offene Befunde UND alle Funktionen drin:
 Abschluss-QS mit Opus (ausdrücklich gewünscht). Ergibt Opus Änderungen: beheben → sonnet-QS bis OK → wieder Opus, bis Opus absegnet.
-Aktuelle QS-Stufe: noch keine (Entwicklung 0.11.0).
+Aktuelle QS-Stufe: 0.11.0 sonnet-QS nach 3 Runden ohne wichtige Befunde (gepusht 0768c8e). Weiter: Entwicklung 0.12.0.
 
 ## Versionsplan
 - 0.11.0: Einordnungen-Liste (Tabelle kategorie, Regel.Kategorie = Record), lokaler Mailbestand (Tabelle mail, ordner_stand),
@@ -21,10 +21,11 @@ Aktuelle QS-Stufe: noch keine (Entwicklung 0.11.0).
 - Danach: Abschluss-QS, Abgleich, Bericht.
 
 ## Stand
-- [x] Domain: Behandlung + Kategorie-Record, Regelwerk.Entscheiden mit Frist aus Einordnung, Klartext.Behandlungen
-- [x] Migration 007 geschrieben
-- [ ] Repositories (Kategorien, Mails, Regel kategorie_id), Abgleich-Engine mit IPostfachVerbindung, App-Umbau
-- [ ] Speicherort, Tests, Build, QS, Paket, Push 0.11.0
+- [x] 0.11.0 fertig, QS (sonnet, 3 Runden) ok, Paket gebaut, gepusht 0768c8e (2026-12-23 01:06)
+- [ ] 0.12.0 Ausführen-Modus + Hintergrundbetrieb
+- [ ] 0.13.0 KI
+- [ ] Abschluss-QS sonnet → Opus
 
 ## Nächster Schritt
-Repositories anpassen (RegelnRepository auf kategorie_id + Join), KategorienRepository, MailRepository.
+0.12.0: Konto.NurVorschau-Schalter freigeben (Warn-Dialog), Abrufdienst ruft Ausfuehrung auf (Verschieben, Löschen nach Frist),
+Wiederherstellen mit Behalten-Regel, Papierkorb-leeren-Button, Infobereich/Autostart/Einzelinstanz, Hinweis bei neuer wichtiger Mail.

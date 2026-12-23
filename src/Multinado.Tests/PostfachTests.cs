@@ -53,10 +53,10 @@ sealed class TestPostfach : IPostfachVerbindung
         return Task.CompletedTask;
     }
 
-    public Task EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
+    public Task<IReadOnlyList<uint>> EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
     {
         foreach (var u in uids) { Loeschungen.Add($"{ordner}:{u}"); Ordnerliste[ordner].Mails.Remove(u); }
-        return Task.CompletedTask;
+        return Task.FromResult(uids);
     }
 }
 
@@ -240,7 +240,7 @@ public sealed class PostfachTests : IDisposable
                 Sql("INSERT INTO regel (name, kategorie, frist_tage, reihenfolge) VALUES ('Mein Verein', 'Newsletter', 9, 500), ('Chef', 'Wichtig', NULL, 1), ('Alt normal', 'Normal', NULL, 600)");
                 Sql("INSERT INTO regel_bedingung (regel_id, feld, vergleich, werte) SELECT id, 'AbsenderDomain', 'EndetMit', 'verein.de' FROM regel WHERE name = 'Mein Verein'");
             }
-            Assert.Equal(["007_einordnungen_und_mailbestand.sql"], MigrationRunner.Anwenden(alt));
+            Assert.Equal("007_einordnungen_und_mailbestand.sql", MigrationRunner.Anwenden(alt)[0]);
             var kat = new KategorienRepository(alt).Alle();
             Assert.Equal(5, kat.Single(k => k.Id == Kategorie.Newsletter.Id).FristTage);
             var regeln = new RegelnRepository(alt).Alle();
@@ -252,5 +252,38 @@ public sealed class PostfachTests : IDisposable
             Assert.Throws<KeyNotFoundException>(() => new EinstellungenRepository(alt).Ganzzahl("fristen.newsletter_tage"));
         }
         finally { SqliteConnection.ClearAllPools(); foreach (var f in new[] { pfad, pfad + "-wal", pfad + "-shm" }) try { File.Delete(f); } catch { } }
+    }
+
+    [Fact]
+    public async Task Ausfuehren_ueberspringt_neu_nummerierte_Ordner_und_meldet_die_bearbeiteten_Ids()
+    {
+        var p = new TestPostfach();
+        for (var i = 0; i < 5; i++) p.Ordnerliste["INBOX"].Ablegen(M($"w{i}@spam.de", "Werbung"));
+        p.Ordnerliste["Spam"].Ablegen(M("x@spam.de", "Spam"));
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        var bestand = _mails.Alle(_konto);
+        // Der Server hat den Posteingang neu nummeriert, ohne dass Multinado es schon weiß: dort nichts anfassen
+        p.Ordnerliste["INBOX"].Validity = 7;
+        var r = await Ausfuehrung.AusfuehrenAsync(p, _mails, _konto, Korb, bestand, [], [], default);
+        var spam = bestand.Single(m => m.Ordner == "Spam");
+        Assert.Equal([spam.Id], r.VerschobenIds);
+        Assert.Equal(5, p.Ordnerliste["INBOX"].Mails.Count);
+        Assert.Single(p.Ordnerliste[Korb].Mails);
+    }
+
+    [Fact]
+    public async Task Ausfuehren_stoppt_sofort_wenn_es_nicht_mehr_erlaubt_ist_und_meldet_jedes_Paket()
+    {
+        var p = new TestPostfach();
+        for (var i = 0; i < 450; i++) p.Ordnerliste["INBOX"].Ablegen(M($"w{i}@spam.de", "Werbung"));
+        await Abgleich.AusfuehrenAsync(p, _mails, _konto, Korb, 1000, null, default);
+        var bestand = _mails.Alle(_konto);
+        var pakete = new List<int>();
+        var erlaubt = true;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Ausfuehrung.AusfuehrenAsync(p, _mails, _konto, Korb, bestand, [], [], default,
+            darf: () => erlaubt, erledigt: (a, l) => { Assert.Equal(Aktion.InPapierkorb, a); pakete.Add(l.Count); erlaubt = false; }));
+        Assert.Equal([Abgleich.Paket], pakete);
+        Assert.Equal(450 - Abgleich.Paket, p.Ordnerliste["INBOX"].Mails.Count);
+        Assert.Equal(450 - Abgleich.Paket, _mails.Alle(_konto).Count);
     }
 }

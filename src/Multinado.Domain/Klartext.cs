@@ -46,6 +46,15 @@ public static class Klartext
         [Aktion.Markieren] = "wird markiert",
         [Aktion.ImPapierkorb] = "im Papierkorb",
         [Aktion.Loeschen] = "wird endgültig gelöscht",
+        [Aktion.Zurueckgeholt] = "zurückgeholt",
+    };
+
+    /// <summary>Ergebnis im Protokoll, wenn Multinado die Aktion auf dem Mailserver tatsächlich ausgeführt hat.</summary>
+    public static readonly IReadOnlyDictionary<Aktion, string> Ausgefuehrt = new Dictionary<Aktion, string>
+    {
+        [Aktion.InPapierkorb] = "in den Papierkorb verschoben",
+        [Aktion.Loeschen] = "endgültig gelöscht",
+        [Aktion.Zurueckgeholt] = "aus dem Papierkorb zurückgeholt",
     };
 
     public static T Zurueck<T>(IReadOnlyDictionary<T, string> d, string text) where T : notnull

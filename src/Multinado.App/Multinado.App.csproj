@@ -3,12 +3,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Multinado</AssemblyName>
     <RootNamespace>Multinado.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>Multinado.App.Program</StartupObject>
     <ApplicationIcon>Assets\Multinado.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms nur für das Symbol im Infobereich; seine Namensräume nicht global einbinden (Namensgleichheit mit WPF) -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />

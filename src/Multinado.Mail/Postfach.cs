@@ -26,7 +26,8 @@ public interface IPostfachVerbindung : IAsyncDisposable
     Task<string> PapierkorbAnlegenAsync(string name, CancellationToken ct);
     Task VerschiebenAsync(string von, IReadOnlyList<uint> uids, string nach, CancellationToken ct);
     /// <summary>Löscht Mails endgültig. Wird nur für den Multinado-Papierkorb aufgerufen.</summary>
-    Task EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct);
+    /// <summary>Löscht endgültig und gibt die UIDs zurück, die tatsächlich gelöscht wurden (übersprungene fehlen).</summary>
+    Task<IReadOnlyList<uint>> EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct);
 }
 
 /// <summary>IMAP-Umsetzung mit MailKit. Lesen immer nur lesend geöffnet (Mails bleiben ungelesen).</summary>
@@ -107,21 +108,28 @@ public sealed class ImapVerbindung : IPostfachVerbindung
         await quelle.MoveToAsync(uids.Select(u => new UniqueId(quelle.UidValidity, u)).ToList(), ziel, ct);
     }
 
-    public async Task EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
+    public async Task<IReadOnlyList<uint>> EndgueltigLoeschenAsync(string ordner, IReadOnlyList<uint> uids, CancellationToken ct)
     {
-        if (uids.Count == 0) return;
+        if (uids.Count == 0) return [];
         var f = await OeffnenAsync(ordner, FolderAccess.ReadWrite, ct);
         var ids = uids.Select(u => new UniqueId(f.UidValidity, u)).ToList();
         if ((_client.Capabilities & ImapCapabilities.GMailExt1) != 0)
         {
-            // Gmail: Löschen in einem Label entfernt nur das Label; endgültig weg sind Mails erst über den Gmail-Papierkorb.
+            // Gmail: Ordner sind Labels, eine Mail kann zugleich im Posteingang oder unter weiteren Labels liegen. Löschen ginge nur über den
+            // Gmail-Papierkorb und nähme sie überall weg. Darum nur Mails löschen, die außer dem Multinado-Papierkorb kein Label tragen
+            // (Ausnahme: das automatische „Wichtig“-Label von Gmail). Gmail selbst leert seinen Papierkorb nach 30 Tagen.
+            var infos = await f.FetchAsync(ids, MessageSummaryItems.UniqueId | MessageSummaryItems.GMailLabels, ct);
+            var frei = infos.Where(i => i.GMailLabels is not null && i.GMailLabels.All(l => l is "\\Important" || string.Equals(l, ordner, StringComparison.OrdinalIgnoreCase)))
+                .Select(i => i.UniqueId).ToList();
+            if (frei.Count == 0) return [];
             var trash = _client.GetFolder(SpecialFolder.Trash) ?? throw new InvalidOperationException("Gmail-Papierkorb nicht gefunden.");
-            await f.MoveToAsync(ids, trash, ct);
-            return;
+            await f.MoveToAsync(frei, trash, ct);
+            return frei.Select(u => u.Id).ToList();
         }
         await f.AddFlagsAsync(ids, MessageFlags.Deleted, true, ct);
         if ((_client.Capabilities & ImapCapabilities.UidPlus) != 0) await f.ExpungeAsync(ids, ct);
         else await f.ExpungeAsync(ct);   // nur im eigenen Multinado-Papierkorb
+        return uids;
     }
 }
 
@@ -177,8 +185,13 @@ public static class Abgleich
     }
 }
 
-/// <summary>Ergebnis des Ausführens auf einem Postfach.</summary>
-public sealed record AusfuehrErgebnis(int Verschoben, int Geloescht, int Zurueck);
+/// <summary>Ergebnis des Ausführens auf einem Postfach: die Ids (aus dem lokalen Bestand) der tatsächlich bearbeiteten Mails.</summary>
+public sealed record AusfuehrErgebnis(IReadOnlyList<long> VerschobenIds, IReadOnlyList<long> GeloeschtIds, IReadOnlyList<long> ZurueckIds)
+{
+    public int Verschoben => VerschobenIds.Count;
+    public int Geloescht => GeloeschtIds.Count;
+    public int Zurueck => ZurueckIds.Count;
+}
 
 /// <summary>
 /// Setzt Entscheidungen auf dem Server um. Harte Schutzregeln: in den Papierkorb nur Mails, die nicht schon dort liegen;
@@ -188,9 +201,11 @@ public static class Ausfuehrung
 {
     public static async Task<AusfuehrErgebnis> AusfuehrenAsync(IPostfachVerbindung v, MailRepository repo, long kontoId, string papierkorbName,
         IReadOnlyCollection<GespeicherteMail> inPapierkorb, IReadOnlyCollection<GespeicherteMail> loeschen, IReadOnlyCollection<GespeicherteMail> zurueck,
-        CancellationToken ct)
+        CancellationToken ct, Func<bool>? darf = null, Action<Aktion, IReadOnlyList<GespeicherteMail>>? erledigt = null)
     {
-        int verschoben = 0, geloescht = 0, zurueckgeholt = 0;
+        // darf: vor jedem Paket erneut gefragt (z. B. ob das Postfach inzwischen auf „Nur Vorschau“ steht); erledigt: nach jedem Paket
+        void Pruefen() { ct.ThrowIfCancellationRequested(); if (darf is not null && !darf()) throw new OperationCanceledException("Ausführen nicht mehr erlaubt."); }
+        List<long> verschoben = [], geloescht = [], zurueckgeholt = [];
         var ordner = await v.OrdnerAsync(papierkorbName, ct).ConfigureAwait(false);
         var eingang = ordner.First(o => o.Art == OrdnerArt.Posteingang).Name;
         var korb = ordner.FirstOrDefault(o => o.Art == OrdnerArt.Papierkorb)?.Name;
@@ -212,10 +227,11 @@ public static class Ausfuehrung
                 if (!await Gueltig(gruppe.Key).ConfigureAwait(false)) continue;
                 foreach (var paket in gruppe.Chunk(Abgleich.Paket))
                 {
-                    ct.ThrowIfCancellationRequested();
+                    Pruefen();
                     await v.VerschiebenAsync(gruppe.Key, paket.Select(m => m.Uid).ToList(), korb, ct).ConfigureAwait(false);
                     repo.Entfernen(kontoId, gruppe.Key, paket.Select(m => m.Uid));
-                    verschoben += paket.Length;
+                    verschoben.AddRange(paket.Select(m => m.Id));
+                    erledigt?.Invoke(Aktion.InPapierkorb, paket);
                 }
             }
         }
@@ -223,17 +239,20 @@ public static class Ausfuehrung
         {
             foreach (var paket in loeschen.Where(m => m.KontoId == kontoId && m.Papierkorb && m.Ordner == korb).Chunk(Abgleich.Paket))
             {
-                ct.ThrowIfCancellationRequested();
-                await v.EndgueltigLoeschenAsync(korb, paket.Select(m => m.Uid).ToList(), ct).ConfigureAwait(false);
-                repo.Entfernen(kontoId, korb, paket.Select(m => m.Uid));
-                geloescht += paket.Length;
+                Pruefen();
+                var weg = (await v.EndgueltigLoeschenAsync(korb, paket.Select(m => m.Uid).ToList(), ct).ConfigureAwait(false)).ToHashSet();
+                var fertig = paket.Where(m => weg.Contains(m.Uid)).ToList();
+                repo.Entfernen(kontoId, korb, fertig.Select(m => m.Uid));
+                geloescht.AddRange(fertig.Select(m => m.Id));
+                if (fertig.Count > 0) erledigt?.Invoke(Aktion.Loeschen, fertig);
             }
             foreach (var paket in zurueck.Where(m => m.KontoId == kontoId && m.Papierkorb && m.Ordner == korb).Chunk(Abgleich.Paket))
             {
-                ct.ThrowIfCancellationRequested();
+                Pruefen();
                 await v.VerschiebenAsync(korb, paket.Select(m => m.Uid).ToList(), eingang, ct).ConfigureAwait(false);
                 repo.Entfernen(kontoId, korb, paket.Select(m => m.Uid));
-                zurueckgeholt += paket.Length;
+                zurueckgeholt.AddRange(paket.Select(m => m.Id));
+                erledigt?.Invoke(Aktion.Zurueckgeholt, paket);
             }
         }
         return new AusfuehrErgebnis(verschoben, geloescht, zurueckgeholt);

@@ -24,7 +24,7 @@ internal static class Selbsttest
         log.AppendLine($"Laden+Bewerten von {mails.Count} Mails: {t.ElapsedMilliseconds} ms");
         foreach (var g in ent.GroupBy(e => e.Einordnung.Kategorie.Name + " / " + e.Aktion).OrderByDescending(g => g.Count())) log.AppendLine($"  {g.Key}: {g.Count()}");
         try { File.WriteAllText(Path.Combine(BootstrapSettings.Ordner, "abruftest.txt"), log.ToString()); } catch { }
-        Application.Current.Shutdown(0);
+        Infobereich.Beenden(0);
     }
 
     public static void Starten()
@@ -66,7 +66,7 @@ internal static class Selbsttest
             Pruefe("Bewertung des Bestands", () => Auswertung.Erstellen(App.Mails.Alle()));
             erg.AppendLine("Passwortschutz: " + (Passwortschutz.Lesen(Passwortschutz.Schuetzen("pruef")) == "pruef" ? "ok" : "FEHLER"));
             try { File.WriteAllText(Path.Combine(BootstrapSettings.Ordner, "selbsttest.txt"), erg.ToString()); } catch { }
-            Application.Current.Shutdown(0);
+            Infobereich.Beenden(0);
         };
         t.Start();
     }

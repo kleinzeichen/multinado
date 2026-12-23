@@ -1,11 +1,10 @@
 # Multinado – Übergabe an die Webseite
 
-Stand: 2026-12-23T01:05:28+01:00 · Veröffentlichte Version: 0.11.0
+Stand: 2026-12-23T01:19:59+01:00 · Veröffentlichte Version: 0.12.0
 
 Dieser Ordner wird automatisch erzeugt. Die Webseite liest nur von hier und ändert hier nichts.
 
 ## Änderungen in diesem Stand
-- datenschutz.md
 - release.json
 - server-dateien.json
 - versionsverlauf.json

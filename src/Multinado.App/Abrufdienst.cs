@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Windows;
 using Multinado.Data;
 using Multinado.Domain;
@@ -16,10 +17,50 @@ internal static class Abrufdienst
     /// <summary>Der lokale Bestand hat sich geändert (nach jedem Schritt; Liste neu laden).</summary>
     public static event Action? BestandGeaendert;
 
+    /// <summary>Neue Mails, die dir vorgelegt werden (Absender, Betreff); für den Hinweis im Infobereich.</summary>
+    public static event Action<IReadOnlyList<MailKopf>>? NeueWichtige;
+
     public static bool Laeuft { get; private set; }
     public static string Status { get; private set; } = "";
     static CancellationTokenSource? s_cts;
-    static volatile bool s_geaendert;
+    static volatile bool s_geaendert, s_nochmal;
+    // Aufträge aus der Übersicht; werden beim nächsten Abruf des jeweiligen Postfachs ausgeführt
+    // Wert = laufende Auftragsnummer. Ein Auftrag gilt für genau den nächsten Abruf: Was beim Start eines Abrufs schon vorlag und danach
+    // nicht ausgeführt werden konnte (Postfach nicht erreichbar, ausgeschaltet, auf „Nur Vorschau“, angehalten), wird verworfen und gemeldet,
+    // damit nicht Stunden später unerwartet gelöscht wird.
+    static readonly ConcurrentDictionary<long, long> s_zurueck = new(), s_wegwerfen = new(), s_loeschen = new();
+    static long s_auftragNr;
+    static long? s_lauf;   // Protokoll-Lauf des aktuellen Abrufs (es läuft immer nur einer)
+
+    /// <summary>Merkt Mails zum Zurückholen aus dem Papierkorb vor und startet den Abruf (oder hängt ihn an den laufenden an).</summary>
+    public static void Zurueckholen(IEnumerable<long> mailIds) => Vormerken(mailIds, s_zurueck, s_wegwerfen, s_loeschen);
+    /// <summary>Merkt Mails vor, die sofort in den Multinado-Papierkorb sollen.</summary>
+    public static void InPapierkorb(IEnumerable<long> mailIds) => Vormerken(mailIds, s_wegwerfen, s_zurueck, s_loeschen);
+    /// <summary>Merkt Mails im Multinado-Papierkorb zum sofortigen endgültigen Löschen vor („Papierkorb leeren“, genau die bestätigten).</summary>
+    public static void EndgueltigLoeschen(IEnumerable<long> mailIds) => Vormerken(mailIds, s_loeschen, s_zurueck, s_wegwerfen);
+
+    static void Vormerken(IEnumerable<long> ids, ConcurrentDictionary<long, long> ziel, params ConcurrentDictionary<long, long>[] andere)
+    {
+        var nr = Interlocked.Increment(ref s_auftragNr);
+        foreach (var id in ids) { foreach (var a in andere) a.TryRemove(id, out _); ziel[id] = nr; }
+        Anstossen();
+    }
+
+    /// <summary>Verwirft Aufträge, die schon beim Start des Abrufs vorlagen (Nummer bis <paramref name="grenze"/>); gibt ihre Anzahl zurück.</summary>
+    static int AlteAuftraegeVerwerfen(long grenze)
+    {
+        var n = 0;
+        foreach (var d in new[] { s_zurueck, s_wegwerfen, s_loeschen })
+            foreach (var (id, nr) in d.ToArray())
+                if (nr <= grenze && d.TryRemove(new KeyValuePair<long, long>(id, nr))) n++;
+        return n;
+    }
+
+    static void Anstossen()
+    {
+        if (Laeuft) s_nochmal = true;
+        else _ = StartenAsync();
+    }
 
     static void Auf(Action a)
     {
@@ -34,26 +75,43 @@ internal static class Abrufdienst
     /// <summary>Startet einen Abruf (alle aktiven Postfächer oder nur eines). Gibt false zurück, wenn schon einer läuft.</summary>
     public static async Task<bool> StartenAsync(long? nurKonto = null)
     {
-        if (Laeuft) return false;
+        if (Laeuft) { s_nochmal = true; return false; }
         Laeuft = true;
         s_geaendert = false;
         s_cts = new CancellationTokenSource();
         var ct = s_cts.Token;
+        var abgebrochen = false;
+        var grenze = Interlocked.Read(ref s_auftragNr);
         Melden("Abruf läuft …");
         try { Melden(await Task.Run(() => LaufAsync(nurKonto, ct), ct)); }
-        catch (OperationCanceledException) { Melden("Abruf angehalten. Bereits eingelesene Mails bleiben erhalten; beim nächsten Abruf geht es dort weiter."); }
+        catch (OperationCanceledException) { abgebrochen = true; Melden("Abruf angehalten. Bereits eingelesene Mails bleiben erhalten; beim nächsten Abruf geht es dort weiter."); }
         catch (Exception ex) { Absturzdienst.Ablegen(ex); Melden("Abruf abgebrochen: " + ex.Message); }
         finally
         {
             Laeuft = false;
+            abgebrochen |= s_cts.IsCancellationRequested;
             s_cts.Dispose(); s_cts = null;
+            // Angehalten: auch während des Abrufs erteilte Aufträge verfallen, sonst liefen sie unbemerkt beim nächsten automatischen Abruf
+            if (abgebrochen) grenze = Interlocked.Read(ref s_auftragNr);
+            if (AlteAuftraegeVerwerfen(grenze) is > 0 and var verworfen)
+            {
+                s_geaendert = true;
+                Status += $" {verworfen:N0} Aufträge aus der Übersicht wurden nicht ausgeführt (Postfach nicht erreichbar, ausgeschaltet, auf „Nur Vorschau“ oder Abruf angehalten) und sind verworfen. Bitte bei Bedarf erneut auslösen.";
+            }
             var geaendert = s_geaendert;
-            Auf(() => { StatusGeaendert?.Invoke(); if (geaendert) BestandGeaendert?.Invoke(); });
+            var nochmal = s_nochmal && !abgebrochen;
+            s_nochmal = false;
+            Auf(() =>
+            {
+                StatusGeaendert?.Invoke();
+                if (geaendert) BestandGeaendert?.Invoke();
+                if (nochmal) _ = StartenAsync();
+            });
         }
         return true;
     }
 
-    public static void Anhalten() => s_cts?.Cancel();
+    public static void Anhalten() { s_nochmal = false; s_cts?.Cancel(); }
 
     static async Task<string> LaufAsync(long? nurKonto, CancellationToken ct)
     {
@@ -61,7 +119,7 @@ internal static class Abrufdienst
         var schritt = Math.Clamp(App.Einstellungen.Ganzzahl("abruf.anzahl_mails"), 100, 20000);
         var konten = App.Konten.Alle().Where(k => k.Aktiv && (nurKonto is null || k.Id == nurKonto)).ToList();
         if (konten.Count == 0) return "Kein eingeschaltetes Postfach. Lege unter „Postfächer“ ein Postfach an.";
-        long? lauf = null;   // ein Protokoll-Lauf je Abruf, angelegt beim ersten Eintrag
+        s_lauf = null;   // ein Protokoll-Lauf je Abruf, angelegt beim ersten Eintrag
         foreach (var k in konten)
         {
             ct.ThrowIfCancellationRequested();
@@ -73,21 +131,35 @@ internal static class Abrufdienst
                 await using var v = await ImapVerbindung.OeffnenAsync(new ImapZugang(k.ImapServer, k.ImapPort, k.Ssl, k.Benutzer, pw), ct);
                 var neu = 0;
                 var entfernt = 0;
-                AbgleichErgebnis e;
-                do
+                var vorher = App.Mails.MaxId();
+                AbgleichErgebnis e = new(0, 0, 0);
+                async Task EinlesenAsync()
                 {
-                    var bisher = neu;
-                    e = await Abgleich.AusfuehrenAsync(v, App.Mails, k.Id, k.PapierkorbOrdner, schritt,
-                        (n, gesamt) => { if (n > 0) s_geaendert = true; Melden($"{k.Name}: {bisher + n:N0} Mails eingelesen, noch {Math.Max(0, gesamt - n):N0} offen …"); }, ct);
-                    neu += e.Neu;
-                    entfernt += e.Entfernt;
-                    if (e.Neu > 0 || e.Entfernt > 0) { s_geaendert = true; Bestand(); }
-                } while (e.Offen > 0 && e.Neu > 0);
+                    do
+                    {
+                        var bisher = neu;
+                        e = await Abgleich.AusfuehrenAsync(v, App.Mails, k.Id, k.PapierkorbOrdner, schritt,
+                            (n, gesamt) => { if (n > 0) s_geaendert = true; Melden($"{k.Name}: {bisher + n:N0} Mails eingelesen, noch {Math.Max(0, gesamt - n):N0} offen …"); }, ct);
+                        neu += e.Neu;
+                        entfernt += e.Entfernt;
+                        if (e.Neu > 0 || e.Entfernt > 0) { s_geaendert = true; Bestand(); }
+                    } while (e.Offen > 0 && e.Neu > 0);
+                }
+                await EinlesenAsync();
+                if (k.LetzterAbruf is { } letzter) WichtigeMelden(k, vorher, letzter);
+                Protokollieren(k);
+                var aufgeraeumt = await AufraeumenAsync(v, k, ct);
+                if (aufgeraeumt.Length > 0)
+                {
+                    var (n0, e0) = (neu, entfernt);
+                    await EinlesenAsync();   // verschobene Mails im Papierkorb bzw. Posteingang neu einlesen
+                    (neu, entfernt) = (n0, e0);
+                    Protokollieren(k);
+                }
                 App.Konten.AbrufVermerken(k.Id, DateTimeOffset.Now);
-                lauf = Protokollieren(k, lauf);
                 var stand = App.Mails.Fortschritt().GetValueOrDefault(k.Id);
                 meldungen.Add($"{k.Name}: {stand.Lokal:N0} Mails im Bestand" + (neu > 0 ? $", {neu:N0} neu eingelesen" : ", nichts Neues") +
-                    (entfernt > 0 ? $", {entfernt:N0} nicht mehr auf dem Server" : "") + ".");
+                    (entfernt > 0 ? $", {entfernt:N0} nicht mehr auf dem Server" : "") + aufgeraeumt + ".");
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { meldungen.Add($"{k.Name}: {ImapDienst.Fehlertext(ex)}"); }
@@ -96,9 +168,9 @@ internal static class Abrufdienst
     }
 
     /// <summary>Schreibt ins Protokoll nur Mails, deren Einordnung oder Ergebnis sich seit dem letzten Eintrag geändert hat.</summary>
-    static long? Protokollieren(Konto k, long? lauf)
+    static void Protokollieren(Konto k)
     {
-        if (!App.Einstellungen.Wahrheit("protokoll.aktiv")) return lauf;
+        if (!App.Einstellungen.Wahrheit("protokoll.aktiv")) return;
         var mails = App.Mails.Alle(k.Id);
         var auswertung = Auswertung.Erstellen(mails);
         var neu = new List<(long KontoId, MailKopf Kopf, Entscheidung E, bool Vorschau)>();
@@ -107,14 +179,84 @@ internal static class Abrufdienst
         {
             var st = $"{e.Einordnung.Kategorie.Name}|{e.Aktion}";
             if (st == m.Protokolliert) continue;
-            neu.Add((k.Id, m.Kopf, e, true));
+            if (!k.Vorschau && e.Aktion is Aktion.InPapierkorb or Aktion.Loeschen) continue;   // trägt AufraeumenAsync ein, sobald es ausgeführt ist
+            neu.Add((k.Id, m.Kopf, e, k.Vorschau));
             staende.Add((m.Id, st));
         }
-        if (neu.Count == 0) return lauf;
-        lauf ??= App.Protokoll.NeuerLauf("Abruf");
-        App.Protokoll.SchreibenViele(lauf, neu);
+        if (neu.Count == 0) return;
+        s_lauf ??= App.Protokoll.NeuerLauf("Abruf");
+        App.Protokoll.SchreibenViele(s_lauf, neu);
         App.Mails.ProtokolliertSetzen(staende);
-        return lauf;
+    }
+
+    /// <summary>Hinweis auf neu eingetroffene Mails, die vorgelegt werden (nicht beim ersten Einlesen und nicht für alte Mails aus dem Bestand).</summary>
+    static void WichtigeMelden(Konto k, long vorherMaxId, DateTimeOffset letzterAbruf)
+    {
+        if (!App.Einstellungen.Wahrheit("start.hinweis_wichtig")) return;
+        var neue = App.Mails.Alle(k.Id).Where(m => m.Id > vorherMaxId && !m.Papierkorb && m.Kopf.Datum >= letzterAbruf.AddDays(-1)).ToList();
+        if (neue.Count == 0) return;
+        var wichtig = neue.Zip(Auswertung.Erstellen(neue)).Where(x => x.Second.Aktion == Aktion.Vorlegen).Select(x => x.First.Kopf).ToList();
+        if (wichtig.Count > 0) Auf(() => NeueWichtige?.Invoke(wichtig));
+    }
+
+    /// <summary>
+    /// Führt bei Postfächern, die nicht auf „Nur Vorschau“ stehen, die Ergebnisse aus: Aufzuräumendes in den Multinado-Papierkorb,
+    /// abgelaufene Mails dort endgültig löschen, dazu die Aufträge aus der Übersicht (zurückholen, wegwerfen, Papierkorb leeren).
+    /// Bei „Nur Vorschau“ werden Aufträge für dieses Postfach verworfen; auf dem Server ändert sich nichts.
+    /// </summary>
+    static async Task<string> AufraeumenAsync(IPostfachVerbindung v, Konto k, CancellationToken ct)
+    {
+        // Stand jetzt, nicht vom Beginn des Abrufs: wurde inzwischen „Nur Vorschau“ eingeschaltet oder das Postfach ausgeschaltet, nichts tun
+        bool Darf() => App.Konten.Alle().FirstOrDefault(x => x.Id == k.Id) is { Aktiv: true, Vorschau: false };
+        var mails = App.Mails.Alle(k.Id);
+        var eigene = mails.Select(m => m.Id).ToHashSet();
+        var zurueckIds = s_zurueck.Keys.Where(eigene.Contains).ToHashSet();
+        var wegIds = s_wegwerfen.Keys.Where(eigene.Contains).ToHashSet();
+        var loeschIds = s_loeschen.Keys.Where(eigene.Contains).ToHashSet();
+        if (!Darf()) return "";   // Aufträge verfallen am Ende des Abrufs mit Meldung
+        void Erledigt()
+        {
+            foreach (var id in zurueckIds) s_zurueck.TryRemove(id, out _);
+            foreach (var id in wegIds) s_wegwerfen.TryRemove(id, out _);
+            foreach (var id in loeschIds) s_loeschen.TryRemove(id, out _);
+        }
+        var paare = mails.Zip(Auswertung.Erstellen(mails)).ToList();
+        var weg = paare.Where(p => !p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (p.Second.Aktion == Aktion.InPapierkorb || wegIds.Contains(p.First.Id))).ToList();
+        var loeschen = paare.Where(p => p.First.Papierkorb && !zurueckIds.Contains(p.First.Id) && (loeschIds.Contains(p.First.Id) || p.Second.Aktion == Aktion.Loeschen)).ToList();
+        var zurueck = paare.Where(p => p.First.Papierkorb && zurueckIds.Contains(p.First.Id)).ToList();
+        if (weg.Count + loeschen.Count + zurueck.Count == 0) { Erledigt(); return ""; }
+        Melden($"{k.Name}: räumt auf …");
+        var entscheidung = paare.ToDictionary(p => p.First.Id, p => p.Second);
+        var protokoll = App.Einstellungen.Wahrheit("protokoll.aktiv");
+        // Jedes erledigte Paket sofort protokollieren: auch bei Abbruch mitten im Aufräumen bleibt nachvollziehbar, was geschehen ist
+        void Paket(Aktion a, IReadOnlyList<GespeicherteMail> fertig)
+        {
+            s_geaendert = true;
+            foreach (var m in fertig) { s_zurueck.TryRemove(m.Id, out _); s_wegwerfen.TryRemove(m.Id, out _); s_loeschen.TryRemove(m.Id, out _); }
+            if (!protokoll) return;
+            s_lauf ??= App.Protokoll.NeuerLauf("Abruf");
+            App.Protokoll.SchreibenViele(s_lauf, fertig.Select(m => (k.Id, m.Kopf,
+                a == Aktion.Zurueckgeholt ? new Entscheidung(a, entscheidung[m.Id].Einordnung, null) : entscheidung[m.Id] with { Aktion = a }, false)));
+        }
+        AusfuehrErgebnis r;
+        try
+        {
+            r = await Ausfuehrung.AusfuehrenAsync(v, App.Mails, k.Id, k.PapierkorbOrdner,
+                weg.Select(p => p.First).ToList(), loeschen.Select(p => p.First).ToList(), zurueck.Select(p => p.First).ToList(), ct, Darf, Paket);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return ", Aufräumen abgebrochen, weil das Postfach inzwischen auf „Nur Vorschau“ steht oder ausgeschaltet ist";
+        }
+        Erledigt();
+        s_geaendert = true;
+        var teile = new List<string>();
+        if (r.Verschoben > 0) teile.Add($"{r.Verschoben:N0} in den Papierkorb verschoben");
+        if (r.Geloescht > 0) teile.Add($"{r.Geloescht:N0} endgültig gelöscht");
+        if (r.Zurueck > 0) teile.Add($"{r.Zurueck:N0} zurückgeholt");
+        var nicht = weg.Count + loeschen.Count + zurueck.Count - r.Verschoben - r.Geloescht - r.Zurueck;
+        if (nicht > 0) teile.Add($"{nicht:N0} übersprungen (der Server hat den Ordner neu nummeriert, oder die Mail trägt bei Gmail noch ein weiteres Label, z. B. Posteingang)");
+        return teile.Count == 0 ? "" : ", " + string.Join(", ", teile);
     }
 }
 

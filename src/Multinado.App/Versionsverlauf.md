@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 0.12.0
+- **Aufräumen**: Unter „Postfächer“ lässt sich „Nur Vorschau“ jetzt je Postfach ausschalten. Dann verschiebt Multinado bei jedem Abruf, was nach deinen Regeln aufgeräumt wird, in den Ordner „Multinado-Papierkorb“ auf dem Mailserver und löscht es dort nach der eingestellten Frist (Standard 30 Tage) endgültig. Vor dem Einschalten zeigt Multinado, wie viele Mails das sofort beträfe. Geschützte und wichtige Mails werden nie verschoben.
+- Übersicht, Rechtsklick bei Postfächern, die aufräumen: „Jetzt in den Papierkorb“ und „Aus dem Papierkorb zurückholen …“, auch für mehrere markierte Mails. Beim Zurückholen legt Multinado auf Wunsch eine Regel an, die den Absender künftig behält. Neuer Button „Papierkorb leeren …“ mit Rückfrage.
+- Das Protokoll unterscheidet Vorschau und tatsächlich Ausgeführtes („in den Papierkorb verschoben“, „endgültig gelöscht“, „zurückgeholt“).
+- **Hintergrund**: Beim Schließen läuft Multinado im Infobereich neben der Uhr weiter und ruft weiter ab. „Mit Windows starten“ funktioniert jetzt. Neue Einstellungen: „Beim Schließen im Infobereich weiterlaufen“ und „Bei neuen wichtigen Mails benachrichtigen“ (Hinweis von Windows mit Absender und Betreff).
+- Multinado läuft nur einmal: Ein zweiter Start holt das vorhandene Fenster nach vorn.
+- Die Postfach-Liste zeigt den Modus (nur Vorschau, räumt auf, ausgeschaltet); die Seitenleiste unten, ob Multinado auf dem Mailserver etwas verändert.
+
 ## 0.11.0
 - Multinado liest jetzt den **ganzen Bestand** deiner Postfächer ein, die neuesten Mails zuerst, in Schritten von 2000 Mails (einstellbar), und macht automatisch weiter, bis alles eingelesen ist. Auch Postfächer mit über 10 000 Mails lassen sich so komplett sichten. Danach kommen bei jedem Abruf nur die neuen Mails dazu; vom Server verschwundene Mails verschwinden auch in Multinado.
 - Abruf automatisch kurz nach dem Start und danach im eingestellten Abstand. Der Button „Jetzt abrufen“ startet sofort, „Abruf anhalten“ hält an.

@@ -36,26 +36,32 @@ public partial class App : Application
             BildFreigaben = new BildFreigabeRepository(Db);
             Kategorien = new KategorienRepository(Db);
             Mails = new MailRepository(Db);
-            var splash = new SplashFenster();
-            splash.Show();
+            var hintergrund = e.Args.Contains("--hintergrund");   // Start mit Windows: nur im Infobereich
             var haupt = new MainWindow();
             Hauptfenster = haupt; MainWindow = haupt;
-            haupt.Show();
-            splash.Topmost = true;
-            splash.Starten();
+            Infobereich.Einrichten(haupt);
+            if (!hintergrund)
+            {
+                var splash = new SplashFenster();
+                splash.Show();
+                haupt.Show();
+                splash.Topmost = true;
+                splash.Starten();
+            }
+            Infobereich.AutostartAbgleichen(Einstellungen.Wahrheit("start.mit_windows"));
             if (e.Args.Contains("--selbsttest")) Selbsttest.Starten();
             else if (e.Args.Contains("--abruftest")) Selbsttest.AbrufTesten();
             else
             {
                 _ = Absturzdienst.OffeneSendenAsync();
                 if (Bootstrap.StartHinweis is { } hinweis)
-                    haupt.Dispatcher.BeginInvoke(() => Views.UiHelfer.Info(hinweis), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    haupt.Dispatcher.BeginInvoke(() => { Infobereich.Zeigen(haupt); Views.UiHelfer.Info(hinweis); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }
         }
         catch (Exception ex)
         {
             Views.Meldung.Zeigen(Produkt.Name, $"Multinado konnte nicht starten:\n\n{ex.Message}", Views.Meldung.Art.Fehler, "Beenden");
-            Shutdown(1);
+            Infobereich.Beenden(1);
         }
     }
 

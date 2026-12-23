@@ -112,7 +112,7 @@ public sealed class EinstellungenView : UserControl
     internal static void Neustart()
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--neustart") { UseShellExecute = false }); } catch { }
-        Application.Current.Shutdown();
+        Infobereich.Beenden();
     }
 
     /// <summary>API-Schlüssel nur für Cloud-Anbieter, Adresse nur für Ollama, Modell bei jeder KI.</summary>
@@ -158,8 +158,8 @@ public sealed class EinstellungenView : UserControl
             _meldung.Foreground = UiHelfer.Pinsel("Akzent");
             if (neu.Any(x => x.E.Schluessel == "ki.anbieter" && x.Wert != "Keine KI"))
                 _meldung.Text += " Hinweis: Die KI-Anbindung folgt in einer späteren Version; bis dahin arbeiten nur die Regeln.";
-            if (neu.Any(x => x.E.Schluessel == "start.mit_windows" && x.Wert == "1"))
-                _meldung.Text += " Hinweis: Der Start mit Windows folgt in einer späteren Version.";
+            if (neu.Any(x => x.E.Schluessel == "start.mit_windows") && Infobereich.AutostartAbgleichen(App.Einstellungen.Wahrheit("start.mit_windows")) is { } fehler)
+                _meldung.Text += " Der Start mit Windows konnte nicht eingetragen werden: " + fehler;
             for (var i = 0; i < _felder.Count; i++)
                 if (neu.FirstOrDefault(x => x.E.Schluessel == _felder[i].E.Schluessel) is { E: not null } n) _felder[i] = (_felder[i].E with { Wert = n.Wert }, _felder[i].Wert);
         }

@@ -16,7 +16,9 @@ public sealed record ProtokollZeile(ProtokollEintrag E)
     public string Betreff => E.Betreff;
     // bis 0.10.2 wurden Namen der früheren festen Einordnungen gespeichert
     public string Einordnung => E.Kategorie switch { "Geschuetzt" => "Geschützt", "Unerwuenscht" => "Unerwünscht", "SpamVerdacht" => "Spam-Verdacht", "Normal" => "", _ => E.Kategorie };
-    public string Ergebnis => (Enum.TryParse<Aktion>(E.Aktion, out var a) ? Klartext.Aktionen[a] : E.Aktion) + (E.Vorschau ? " (Vorschau)" : "");
+    public string Ergebnis => !Enum.TryParse<Aktion>(E.Aktion, out var a) ? E.Aktion
+        : !E.Vorschau && Klartext.Ausgefuehrt.TryGetValue(a, out var getan) ? getan
+        : Klartext.Aktionen[a] + (E.Vorschau && a is Aktion.InPapierkorb or Aktion.Loeschen ? " (Vorschau)" : "");
     public string Regel => E.RegelName ?? "";
 
     /// <summary>SQLite speichert UTC (datetime('now')); angezeigt wird Ortszeit.</summary>
@@ -106,6 +108,8 @@ public sealed class ProtokollView : UserControl
 
     void Leeren()
     {
+        // Während eines Abrufs schreibt Multinado in den laufenden Protokoll-Lauf; ihn jetzt zu löschen, ließe ausgeführte Aktionen unprotokolliert
+        if (Abrufdienst.Laeuft) { UiHelfer.Info("Gerade läuft ein Abruf. Bitte warte, bis er fertig ist, oder halte ihn auf der Übersicht an, und leere das Protokoll dann."); return; }
         if (!UiHelfer.Frage("Alle Protokolleinträge löschen?\n\nDie Mails selbst bleiben unverändert. Danach lässt sich nicht mehr nachvollziehen, wie Multinado bisher eingeordnet hat.", "Protokoll leeren", "Abbrechen")) return;
         App.Protokoll.Leeren();
         Laden();

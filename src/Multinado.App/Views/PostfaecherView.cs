@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using Multinado.Data;
+using Multinado.Domain;
 using Multinado.Mail;
 
 namespace Multinado.App.Views;
@@ -24,7 +25,7 @@ public sealed class PostfaecherView : UserControl
         foreach (var (kopf, feld, breite) in new[] { ("Name", "K.Name", 160.0), ("E-Mail-Adresse", "K.Adresse", 220.0), ("IMAP-Server", "K.ImapServer", 180.0), ("Eingelesen", "Eingelesen", 150.0), ("Letzter Abruf", "LetzterAbruf", 130.0) })
             _tabelle.Columns.Add(new DataGridTextColumn { Header = kopf, Binding = new Binding(feld), Width = new DataGridLength(breite, DataGridLengthUnitType.Star), MinWidth = 60 });
         _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Aktiv", Binding = new Binding("K.Aktiv") { Mode = BindingMode.OneWay }, Width = new DataGridLength(70) });
-        _tabelle.Columns.Add(new DataGridCheckBoxColumn { Header = "Nur Vorschau", Binding = new Binding("K.Vorschau") { Mode = BindingMode.OneWay }, Width = new DataGridLength(110) });
+        _tabelle.Columns.Add(new DataGridTextColumn { Header = "Modus", Binding = new Binding("Modus"), Width = new DataGridLength(110) });
         _tabelle.MouseDoubleClick += async (_, e) => { if (e.OriginalSource is FrameworkElement { DataContext: KontoZeile { K: var k } }) await AbrufenAsync(k); };
         _tabelle.ContextMenu = new ContextMenu();   // ohne vorhandenes Menü löst WPF das Öffnen-Ereignis nicht aus
         _tabelle.ContextMenuOpening += (_, e) =>
@@ -81,7 +82,7 @@ public sealed class PostfaecherView : UserControl
         var benutzer = new TextBox { Text = k.Benutzer };
         var passwort = new PasswordBox();
         var aktiv = new CheckBox { Content = "Postfach sichten", IsChecked = k.Aktiv };
-        var vorschau = new CheckBox { Content = "Nur Vorschau (nichts verschieben oder löschen)", IsChecked = true, IsEnabled = false };
+        var vorschau = new CheckBox { Content = "Nur Vorschau (nichts verschieben oder löschen)", IsChecked = k.Vorschau };
         var ergebnis = UiHelfer.Hinweis("");
         adresse.LostFocus += (_, _) =>
         {
@@ -100,12 +101,12 @@ public sealed class PostfaecherView : UserControl
         UiHelfer.Zeile(g, T, "Benutzername", benutzer);
         UiHelfer.Zeile(g, T, "Passwort", passwort);
         UiHelfer.Zeile(g, T, "Postfach sichten", aktiv, "");
-        UiHelfer.Zeile(g, T, "Nur Vorschau", vorschau, "");
+        UiHelfer.Zeile(g, T, "Nur Vorschau", vorschau);
 
 
         var p = new StackPanel();
         p.Children.Add(g);
-        p.Children.Add(UiHelfer.Erklaerung(T, ("Name", name), ("E-Mail-Adresse", adresse), ("IMAP-Server", server), ("Port", port), ("Benutzername", benutzer), ("Passwort", passwort), ("Postfach sichten", aktiv)));
+        p.Children.Add(UiHelfer.Erklaerung(T, ("Name", name), ("E-Mail-Adresse", adresse), ("IMAP-Server", server), ("Port", port), ("Benutzername", benutzer), ("Passwort", passwort), ("Postfach sichten", aktiv), ("Nur Vorschau", vorschau)));
         Window? fenster = null;
         Konto Zusammenbauen()
         {
@@ -113,7 +114,7 @@ public sealed class PostfaecherView : UserControl
             return new Konto
             {
                 Id = k.Id, Name = name.Text, Adresse = adresse.Text, ImapServer = server.Text, ImapPort = portNr, Ssl = ssl.IsChecked == true,
-                Benutzer = benutzer.Text, Aktiv = aktiv.IsChecked == true, Vorschau = true, PapierkorbOrdner = k.PapierkorbOrdner,
+                Benutzer = benutzer.Text, Aktiv = aktiv.IsChecked == true, Vorschau = vorschau.IsChecked != false, PapierkorbOrdner = k.PapierkorbOrdner,
                 PasswortGeschuetzt = passwort.Password.Length > 0 ? Passwortschutz.Schuetzen(passwort.Password) : k.PasswortGeschuetzt,
             };
         }
@@ -141,6 +142,8 @@ public sealed class PostfaecherView : UserControl
                 var anderesPostfach = k.Id != 0 && (!string.Equals(neu.ImapServer.Trim(), k.ImapServer, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(neu.Benutzer.Trim(), k.Benutzer, StringComparison.OrdinalIgnoreCase) || neu.ImapPort != k.ImapPort);
                 if (anderesPostfach && Abrufdienst.Laeuft) { ergebnis.Text = "Gerade läuft ein Abruf. Bitte warte, bis er fertig ist, oder halte ihn auf der Übersicht an, und speichere dann."; return; }
+                // Wechsel in den Aufräum-Modus, oder ein anderes Postfach (Server, Benutzer, Port) bei eingeschaltetem Aufräumen: immer bestätigen lassen
+                if (!neu.Vorschau && (k.Vorschau || anderesPostfach) && !AufraeumenBestaetigen(k.Id == 0 || anderesPostfach ? null : k)) { vorschau.IsChecked = true; return; }
                 App.Konten.Speichern(neu);
                 // anderer Server oder Benutzer = anderes Postfach: eingelesenen Bestand verwerfen, er wird neu eingelesen
                 if (anderesPostfach) App.Mails.KontoVergessen(k.Id);
@@ -151,7 +154,29 @@ public sealed class PostfaecherView : UserControl
         p.Children.Add(UiHelfer.Leiste(speichern, testen, UiHelfer.Knopf("Abbrechen", (_, _) => fenster!.DialogResult = false, true)));
         p.Children.Add(ergebnis);
         fenster = UiHelfer.Dialog(k.Id == 0 ? "Neues Postfach" : "Postfach bearbeiten", UiHelfer.Rollbar(p), 640, 640, hilfeThema: T);
-        if (fenster.ShowDialog() == true) Laden();
+        if (fenster.ShowDialog() == true) { Laden(); (App.Hauptfenster as MainWindow)?.ModusAktualisieren(); }
+    }
+
+    /// <summary>Warnung, bevor ein Postfach vom Vorschau- in den Aufräum-Modus wechselt; nennt, was nach aktuellem Stand sofort geschähe.</summary>
+    static bool AufraeumenBestaetigen(Konto? k)
+    {
+        var tage = App.Einstellungen.Ganzzahl("fristen.papierkorb_tage");
+        var stand = "";
+        if (k is not null)
+        {
+            var mails = App.Mails.Alle(k.Id);
+            var ent = Auswertung.Erstellen(mails);
+            int weg = ent.Count(e => e.Aktion == Aktion.InPapierkorb), loeschen = ent.Count(e => e.Aktion == Aktion.Loeschen);
+            var (lokal, server) = App.Mails.Fortschritt().GetValueOrDefault(k.Id);
+            stand = $"\n\nNach dem aktuellen Stand kämen beim nächsten Abruf {weg:N0} Mails in den Papierkorb" + (loeschen > 0 ? $" und {loeschen:N0} würden dort endgültig gelöscht" : "") + "." +
+                (lokal < server ? $" Eingelesen sind erst {lokal:N0} von {server:N0} Mails; für den Rest gilt dasselbe, sobald er eingelesen ist." : "");
+        }
+        return Meldung.Zeigen("Aufräumen einschalten?",
+            "Ab jetzt verschiebt Multinado in diesem Postfach bei jedem Abruf alle Mails, die nach deinen Regeln aufgeräumt werden, in den Ordner „Multinado-Papierkorb“ auf dem Mailserver. " +
+            (tage > 0 ? $"Dort werden sie nach {tage} Tagen endgültig gelöscht. " : "Dort bleiben sie, bis du den Papierkorb leerst (automatisches Löschen ist in den Einstellungen ausgeschaltet). ") +
+            "Bis dahin kannst du jede Mail per Rechtsklick in der Übersicht zurückholen. Geschützte und wichtige Mails werden nie verschoben." + stand +
+            "\n\nPrüfe vorher in der Übersicht unter „Wird aufgeräumt“, ob die Regeln stimmen.",
+            Meldung.Art.Warnung, null, null, 1, "Aufräumen einschalten", "Abbrechen").Button == 0;
     }
 }
 
@@ -160,6 +185,7 @@ public sealed record KontoZeile(Konto K, (int Lokal, int Server) Stand)
 {
     public string Eingelesen => Stand.Server == 0 ? "" : $"{Stand.Lokal:N0} von {Stand.Server:N0}";
     public string LetzterAbruf => K.LetzterAbruf?.LocalDateTime.ToString("dd.MM.yyyy HH:mm") ?? "";
+    public string Modus => !K.Aktiv ? "ausgeschaltet" : K.Vorschau ? "nur Vorschau" : "räumt auf";
 }
 
 /// <summary>Bekannte Anbieter: IMAP-Server aus der Domain der Adresse ableiten.</summary>

@@ -36,8 +36,25 @@ Die Kacheln oben zeigen, wie viele Mails jede Einordnung hat. Ein Klick filtert 
 - **im Papierkorb, gelöscht ab …**: Die Mail liegt im Multinado-Papierkorb und wird an diesem Tag endgültig gelöscht.
 - **bleibt**: Die Mail bleibt, wie sie ist.
 
-## Wichtig in dieser Beta-Version
-Multinado verändert in dieser Version noch nichts auf dem Mailserver. Es wird nichts verschoben, gelöscht oder als gelesen markiert. So kannst du die Regeln in Ruhe prüfen.
+## Nur Vorschau oder aufräumen
+Neue Postfächer stehen auf **Nur Vorschau**: Multinado zeigt dann nur, was es tun würde, und verändert auf dem Mailserver nichts. So kannst du die Regeln in Ruhe prüfen, am besten mit der Kachel **Wird aufgeräumt**. Passt alles, schaltest du unter „Postfächer“ beim Postfach **Nur Vorschau** aus. Ab dann räumt Multinado bei jedem Abruf auf:
+- Mails mit dem Ergebnis „in den Papierkorb“ kommen in den Ordner **Multinado-Papierkorb** auf dem Mailserver. Den Ordner siehst du auch in deinem normalen Mailprogramm.
+- Dort werden sie nach der Frist aus den Einstellungen (Standard 30 Tage) **endgültig gelöscht**.
+- Geschützte und wichtige Mails werden nie verschoben. Multinado markiert nichts als gelesen und löscht nie direkt aus dem Posteingang.
+
+## Papierkorb, zurückholen und leeren
+Bei Postfächern, die aufräumen, hat der Rechtsklick zusätzlich:
+- **Jetzt in den Papierkorb**: verschiebt die gewählten Mails sofort, auch wenn keine Regel das verlangt.
+- **Aus dem Papierkorb zurückholen …**: legt die gewählten Mails zurück in den Posteingang. Auf Wunsch legt Multinado zugleich eine Regel an, die Mails dieses Absenders künftig behält; sonst landeten sie beim nächsten Abruf wieder im Papierkorb.
+
+Mit mehreren markierten Zeilen (Strg- oder Umschalttaste) wirkt der Rechtsklick auf alle. Der Button **Papierkorb leeren …** löscht alles im Multinado-Papierkorb sofort endgültig, nach einer Rückfrage. Das lässt sich nicht rückgängig machen.
+
+**Gmail** kennt statt Ordnern Labels: Eine Mail kann zugleich im Posteingang und im Multinado-Papierkorb liegen. Solche Mails löscht Multinado nicht. Endgültig gelöschte Gmail-Mails landen im Gmail-Papierkorb, den Gmail nach 30 Tagen selbst leert.
+
+Ein Auftrag aus dem Rechtsklick gilt für den nächsten Abruf. Ist das Postfach dabei nicht erreichbar, ausgeschaltet oder auf „Nur Vorschau“, verfällt er mit einem Hinweis in der Statuszeile, damit nicht Stunden später unerwartet etwas geschieht.
+
+## Im Hintergrund
+Schließt du das Fenster, läuft Multinado im Infobereich neben der Uhr weiter, ruft ab, räumt auf und meldet neue wichtige Mails (abschaltbar unter Einstellungen, Bereich **Start**). Dort kannst du auch einstellen, dass Multinado mit Windows startet. Über das Symbol im Infobereich öffnest oder beendest du Multinado.
 """,
         ["Postfächer"] = """
 # Postfächer
@@ -167,7 +184,7 @@ Multinado prüft beim Start selbst, ob eine neue Version bereitliegt. Dann ersch
             ("Benutzername", "Der Anmeldename beim Mail-Anbieter. Meist die vollständige E-Mail-Adresse."),
             ("Passwort", "Das Passwort oder App-Passwort des Postfachs. Es wird verschlüsselt nur auf diesem PC gespeichert. Beim Bearbeiten leer lassen, um das gespeicherte Passwort zu behalten."),
             ("Postfach sichten", "Ausgeschaltete Postfächer bleiben gespeichert, werden aber beim Abruf übersprungen."),
-            ("Nur Vorschau", "Im Vorschau-Modus zeigt Multinado nur an, was es tun würde, und verändert nichts. In dieser Beta-Version ist das immer eingeschaltet."),
+            ("Nur Vorschau", "Eingeschaltet (Standard): Multinado zeigt nur an, was es tun würde, und verändert auf dem Mailserver nichts. Ausgeschaltet: Multinado räumt auf, verschiebt also Mails, die nach deinen Regeln aufgeräumt werden, in den Ordner „Multinado-Papierkorb“ und löscht sie dort nach der eingestellten Frist endgültig. Vor dem Ausschalten zeigt Multinado, wie viele Mails das sofort beträfe."),
         ],
         ["Einordnung bearbeiten"] =
         [
